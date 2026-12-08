@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Startup script for deai node ${node_id}, rendered by Terraform (deploy/gcp/node-startup.sh.tftpl).
+# Installs the repo at a fixed git ref, optionally fetches FEMNIST, runs one node,
+# uploads node-<id>.json + log + status to GCS, then powers the VM off.
+# Output goes to /var/log/deai-node.log and to the serial console / Cloud Logging.
+set -uo pipefail
+
+# --- Rendered configuration ---------------------------------------------------
+NODE_ID=${node_id}
+NODE_ADDRESSES='${node_addresses}'
+TOPOLOGY='${topology}'
+N_ROUNDS=${n_rounds}
+DATASET='${dataset}'
+FETCH_FEMNIST=${fetch_femnist}
+REPO_URL='${repo_url}'
+GIT_REF='${git_ref}'
+UV_VERSION='${uv_version}'
+RESULTS_PREFIX='${results_prefix}'
+NODE_TIMEOUT_MINUTES=${node_timeout_minutes}
+SHUTDOWN_WHEN_DONE=${shutdown_when_done}
+# Extra hydra overrides, verbatim from var.extra_overrides.
+EXTRA_OVERRIDES=(${extra_overrides})
+
+# --- Paths --------------------------------------------------------------------
+BASE=/opt/deai
+REPO_DIR=$BASE/repo
+RESULTS_DIR=$BASE/results
+LOG=/var/log/deai-node.log
+DONE_MARKER=/var/lib/deai/done
+export FEMNIST_DIR=$BASE/data/femnist
+export UV_CACHE_DIR=$BASE/uv-cache
+export UV_PYTHON_INSTALL_DIR=$BASE/python
+export JAX_PLATFORMS=cpu
+export HOME=/root
+
+# The script reruns on every boot. After one complete attempt, do nothing, so that
+# a VM restarted for debugging stays up and the run is not silently repeated.
+if [[ -f $DONE_MARKER ]]; then
+  echo "deai: $DONE_MARKER exists; node already ran. Not re-running, not powering off."
+  exit 0
+fi
+
+log() { echo "deai [$(date -u +%FT%TZ)] $*"; }
+
+install_and_run() {
+  set -e
+
+  log "node $NODE_ID: installing system packages"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -q
+  apt-get install -y -q --no-install-recommends git curl ca-certificates
+
+  log "installing uv $${UV_VERSION:-latest}"
+  local uv_url=https://astral.sh/uv/install.sh
+  if [[ -n $UV_VERSION ]]; then uv_url=https://astral.sh/uv/$UV_VERSION/install.sh; fi
+  curl -LsSf --retry 5 "$uv_url" | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
+  uv --version
+
+  log "fetching $REPO_URL at $GIT_REF"
+  rm -rf "$REPO_DIR"
+  mkdir -p "$REPO_DIR" "$RESULTS_DIR"
+  git -C "$REPO_DIR" init -q
+  git -C "$REPO_DIR" remote add origin "$REPO_URL"
+  # Works for branches, tags and full commit SHAs.
+  git -C "$REPO_DIR" fetch -q --depth 1 origin "$GIT_REF"
+  git -C "$REPO_DIR" checkout -q FETCH_HEAD
+  log "checked out commit $(git -C "$REPO_DIR" rev-parse HEAD)"
+
+  cd "$REPO_DIR"
+  if [[ -f uv.lock ]]; then
+    log "installing from uv.lock (uv sync --frozen, no dev extras)"
+    uv sync --frozen
+  else
+    log "no uv.lock; uv pip install ."
+    uv venv
+    uv pip install .
+  fi
+  .venv/bin/python --version
+
+  if [[ $FETCH_FEMNIST == true ]]; then
+    log "downloading FEMNIST to $FEMNIST_DIR"
+    mkdir -p "$FEMNIST_DIR"
+    .venv/bin/python scripts/get_femnist.py --out "$FEMNIST_DIR"
+  fi
+
+  local cmd=(
+    .venv/bin/python -m deai.node
+    "node.id=$NODE_ID"
+    "node.addresses=[$NODE_ADDRESSES]"
+    "topology.name=$TOPOLOGY"
+    "n_rounds=$N_ROUNDS"
+    "results_dir=$RESULTS_DIR"
+  )
+  if [[ -n $DATASET ]]; then cmd+=("data=$DATASET"); fi
+  cmd+=("$${EXTRA_OVERRIDES[@]}")
+
+  log "running (timeout $${NODE_TIMEOUT_MINUTES}m): $${cmd[*]}"
+  timeout --kill-after=60 "$${NODE_TIMEOUT_MINUTES}m" "$${cmd[@]}"
+  log "node exited cleanly"
+}
+
+mkdir -p "$(dirname "$DONE_MARKER")"
+log "starting node $NODE_ID of [$NODE_ADDRESSES]" | tee -a "$LOG"
+
+# Subshell so `set -e` inside stops the install/run but not the upload below.
+(install_and_run) 2>&1 | tee -a "$LOG"
+status=$${PIPESTATUS[0]}
+log "install/run finished with exit status $status (124 = timed out)" | tee -a "$LOG"
+
+# --- Upload whatever exists, even after a failure ------------------------------
+commit=$(git -C "$REPO_DIR" rev-parse HEAD 2>/dev/null || echo unknown)
+cat >"$BASE/node-$NODE_ID.status.json" <<STATUS
+{"node_id": $NODE_ID, "exit_status": $status, "git_ref": "$GIT_REF", "git_commit": "$commit", "finished_utc": "$(date -u +%FT%TZ)"}
+STATUS
+
+upload() {
+  local src=$1 dest=$2
+  if [[ -f $src ]]; then
+    gcloud storage cp --no-user-output-enabled "$src" "$dest" || log "upload of $src failed"
+  else
+    log "missing $src; nothing to upload"
+  fi
+}
+{
+  upload "$RESULTS_DIR/node-$NODE_ID.json" "$RESULTS_PREFIX/node-$NODE_ID.json"
+  upload "$BASE/node-$NODE_ID.status.json" "$RESULTS_PREFIX/node-$NODE_ID.status.json"
+} 2>&1 | tee -a "$LOG"
+# Log last, so it contains the upload messages above.
+upload "$LOG" "$RESULTS_PREFIX/node-$NODE_ID.log"
+
+touch "$DONE_MARKER"
+
+if [[ $SHUTDOWN_WHEN_DONE == true ]]; then
+  log "powering off"
+  systemctl poweroff
+fi
