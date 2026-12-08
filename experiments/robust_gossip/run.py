@@ -39,7 +39,7 @@ HERE = Path(__file__).resolve().parent
 N = 12
 DEGREE = 4
 BYZ = [0, 5]  # gossip ids; f takes the first f
-TAU = 1.0  # set from --pilot: ~ the median honest neighbour distance in late rounds
+TAU = 0.3  # --pilot (seed 0): honest neighbour distances 0.23-0.45, median ~0.31 in every round
 ARMS = ("gossip", "clipped", "clipped_ad", "star_median")
 ATTACKS = {"sign_flip": ("sign_flip", {"scale": 10.0}), "gaussian": ("gaussian", {"std": 1.0})}
 
