@@ -1,13 +1,12 @@
 """Unit + numerical: models' losses/metrics against hand-written versions; the trainer's K local
 steps against a manual SGD loop; no retracing across calls with new data."""
-import flax.linen as nn
 import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
 import pytest
 
-from deai.models import CNN, MLP, Model, make_model
+from deai.models import MLP, Model, make_model
 from deai.trainer import Trainer, make_optimizer
 
 
