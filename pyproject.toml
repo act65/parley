@@ -19,6 +19,8 @@ dependencies = [
     "flask>=3.0",
     "requests>=2.32",
     "msgpack>=1.0",
+    "pyarrow>=14",  # scripts/get_femnist.py: read the Hugging Face parquet
+    "pillow>=10",   # scripts/get_femnist.py: decode the PNG images
 ]
 
 [project.optional-dependencies]

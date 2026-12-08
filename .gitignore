@@ -183,8 +183,11 @@ cython_debug/
 *.tfvars
 !*.tfvars.example
 # runtime output
-logs/
-outputs/
-data/
+/logs/
+/outputs/
+/data/
 # personal working notes (not published)
 notes/private/
+
+# Claude Code local state (worktrees, settings)
+.claude/
