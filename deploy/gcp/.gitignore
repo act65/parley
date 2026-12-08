@@ -1,0 +1,7 @@
+# Downloaded run outputs (`make results`) and local terraform files.
+results/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
