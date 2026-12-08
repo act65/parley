@@ -60,7 +60,7 @@ def panel_federate(ax, runs):
     K = runs["fedavg"][seeds_of(runs)[0]]["config"]["local_steps"]
     ax.set(xlabel=f"round ({K} local steps per client; centralised: same total steps)",
            ylabel="pooled held-out accuracy", title="1  Why federate", ylim=(0, None))
-    ax.legend(loc="upper left")
+    ax.legend(loc="lower right")
 
 
 def panel_no_server(ax, runs):
@@ -111,15 +111,15 @@ def panel_robust(ax, runs):
     ax.set(xlabel=f"Byzantine nodes (of {n}), attack: {what}", ylabel="final accuracy (honest nodes)",
            title="3  Robustness", ylim=(0, None), xticks=fs)
     if "byz_clipped_f0" not in runs:
-        ax.text(0.98, 0.5, "ClippedGossip: not yet run", transform=ax.transAxes, ha="right", fontsize=8, color=TEXT2)
-    ax.legend(loc="lower left")
+        ax.text(0.98, 0.3, "ClippedGossip: not yet run", transform=ax.transAxes, ha="right", fontsize=8, color=TEXT2)
+    ax.legend(loc="center right")
 
 
 def panel_outer(ax, runs):
     ev = outer_eval(runs)
     style = {"fedavg": (BLUE, "o", "FedAvg"), "diloco": (RED, "s", "DiLoCo (outer Nesterov)"),
              "fedadam": (GREEN, "^", "FedAdam")}
-    T = None
+    T, lo, hi = None, 1.0, 0.0
     for arm, (c, m, lab) in style.items():
         ks = sorted(k for a, k in ev if a == arm)
         if not ks:
@@ -127,15 +127,17 @@ def panel_outer(ax, runs):
         seeds = sorted(set.intersection(*(set(ev[(arm, k)]["acc"]) for k in ks)))
         vals = np.array([[ev[(arm, k)]["acc"][s] for k in ks] for s in seeds])
         band(ax, np.array(ks, float), vals, c, lab, marker=m)
-        T = ks
+        T, lo, hi = ks, min(lo, vals.min()), max(hi, vals.max())
     cfg = runs["fedavg"][seeds_of(runs)[0]]["config"]
     budget = cfg["local_steps"] * cfg["n_rounds"]
     ax.set_xscale("log")
     if T:
         ax.set_xticks(T, [str(k) for k in T])
         ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+    # zoomed: the arms differ by 1-3 points; the y-axis does not start at 0 (stated in the label)
     ax.set(xlabel=f"local steps per round K (fixed budget: {budget} steps per client)",
-           ylabel="final accuracy", title="4  Infrequent communication", ylim=(0, None))
+           ylabel="final accuracy (axis zoomed)", title="4  Infrequent communication",
+           ylim=(np.floor((lo - 0.02) * 50) / 50, np.ceil((hi + 0.01) * 50) / 50) if hi > lo else (0, None))
     ax.legend(loc="lower left")
 
 

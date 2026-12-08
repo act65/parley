@@ -8,8 +8,8 @@ experiments in `experiments/{gossip,robust,outer}` were all under-trained).
 
 ![headline figure](results/full/headline.png)
 
-STATUS: pipeline built and validated at `--scale small` (with ClippedGossip, merged from `main`
-at f79c2db); `--scale full` results below.
+STATUS: done 2026-12-09. `--scale full` run at commit 2f197cb (results below); ClippedGossip
+from `main` at f79c2db.
 
 ## Commands
 
@@ -84,13 +84,17 @@ Claim: with f of 10 nodes Byzantine, plain averaging (FedAvg mean, plain gossip)
 a robust rule (FedAvg with trimmed mean; ClippedGossip without a server) keeps accuracy near
 its no-attack value.
 
-Attack: `scaling` with factor 10 (= n, the "boost by n" model-replacement scale): each Byzantine
-node sends 10 x its honest payload, every round. Chosen over sign flip from
-`experiments/robust/` results: under scaling the mean collapses already at f = 1 (0.13, at
-f >= 2 0.05) while the robust rules stay within ~0.03 of their no-attack accuracy, a clean
-separation; under sign flip every robust rule also degraded at f = 3 (0.13-0.15), so the panel
-would not separate "robust" from "not robust". For gossip the payload is the parameters, so a
-Byzantine node sends 10 x its parameters.
+Attack: `sign_flip` with scale 10: each Byzantine node sends -10 x its local update every round
+(FedAvg: -10 x its delta; gossip: `anchor - 10 (x - anchor)`, via `attack.kwargs.relative_to_anchor`,
+the same attack on the update). How it was chosen: `experiments/robust/` (20 rounds) suggested
+`scaling` x10 (mean collapsed, robust rules held) over sign flip x1 (robust rules also degraded
+at f = 3). But at this experiment's budget neither is an attack on the mean worth the name: a
+scale-1 flip by f < n/2 clients only shrinks the mean's step, and in the `--scale small` run
+`scaling` x10 *raised* the mean's and plain gossip's accuracy (a boosted honest direction acts as
+a larger learning rate). Sign flip x10 reverses the mean's step for any f >= 1 of 10, as in
+`experiments/robust_gossip/`, so it is the attack under which "robust vs not robust" is a
+statement about the rules and not about the learning rate. The switch was made after the first
+small-scale run and before the full run.
 
 Byzantine nodes are the first f data silos in every arm (star: clients 1..f; gossip: nodes
 0..f-1), the same silos for every f. Gossip arms use the complete graph, so every honest node
@@ -107,9 +111,9 @@ every seed, or the plain line does not fall (then the attack is too weak to say 
 
 ### 4. Infrequent communication
 
-Claim: at a fixed budget of local steps per client, as communication gets rarer (larger K, fewer
-rounds), an outer optimiser (DiLoCo-style outer Nesterov; FedAdam) loses less accuracy than plain
-FedAvg.
+Claim (as pre-registered): at a fixed budget of local steps per client, as communication gets
+rarer (larger K, fewer rounds), an outer optimiser (DiLoCo-style outer Nesterov; FedAdam) loses
+less accuracy than plain FedAvg. (Result: not what happened; see Results.)
 
 Arms (star, same inner optimiser, `inner_state=keep`), each tuning ONE knob, its outer learning
 rate, over 5 values, on tuning seed 100, by final accuracy; the best lr per (arm, K) then runs on
@@ -151,9 +155,49 @@ full run uses width 8 and 3 seeds instead of width 16 and 5 (133 runs).
 - Flattening: `SUMMARY.md` reports, for every panel-1/2 curve, the accuracy gained over the last
   20% of rounds per seed, and labels it "flat" only if the median gain is below 0.01.
 
-## Results
+## Results (`results/full/`, 2026-12-08/09, bigbox)
 
-(filled in after the full run)
+`run.py --scale full --workers 20` at commit 2f197cb: 133 runs (94 static + 27 panel-4 evals +
+12 ClippedGossip), 4863 s wall (81 min) on the 22-vCPU VM, shared part of the time with another
+user's jobs; sum of per-run wall 25.6 h. One run of 300 rounds took 450-1040 s (gossip runs are
+the slowest: 10 nodes evaluate). `--scale small`: 170 s with 12 workers on the same VM.
+All numbers: `results/full/SUMMARY.md`. Final pooled held-out accuracy, median [min, max] over
+seeds 0-2; paired = per seed; a tie is |d| < 0.01.
+
+1. **Why federate.** FedAvg 0.778 [0.765, 0.786]; local only 0.653 [0.651, 0.662] (mean client),
+   0.625 [0.621, 0.633] (worst client); centralised 0.782 [0.781, 0.793]. FedAvg beats the local
+   mean by +0.114 to +0.124 on every seed. Centralised - FedAvg: +0.017, +0.004, +0.007, i.e.
+   one win and two ties: at equal total gradient steps FedAvg ends within 1-2 points of pooled
+   training, though it gets there far later (centralised is at 0.75 by round 30).
+2. **No server.** Gossip on the complete graph 0.781 and random 4-regular 0.776 tie FedAvg on
+   every seed (|d| <= 0.005); the ring is a point lower (-0.011, -0.011, -0.008: two small losses,
+   one tie). Bytes are set by the graph: ring = star (20 messages of 100 kB per round, 602 MB in
+   total), random-regular 2x, complete 4.5x. To reach 0.70: star 181 MB, ring 201 MB,
+   random-regular 361 MB, complete 813 MB.
+3. **Robustness** (sign flip x10). FedAvg's mean collapses at f = 1 (0.034) and diverges (NaN
+   parameters) at f >= 2; plain gossip falls to 0.205 [0.071, 0.273] at f = 1 and diverges at
+   f >= 2. The trimmed mean holds 0.765 / 0.750 / 0.702 at f = 1 / 2 / 3, ClippedGossip
+   (tau = 0.74, from the no-attack pilot) 0.765 / 0.748 / 0.714, both +0.50 to +0.74 over their
+   plain counterpart on every seed. Without attack, neither costs anything measurable (paired
+   ties). ClippedGossip vs trimmed mean: ties at f = 0-2, ClippedGossip slightly ahead at f = 3
+   (+0.008, +0.019, +0.028). Both still lose 0.06-0.07 at f = 3 compared with no attack.
+4. **Infrequent communication.** All tuned lrs are interior to their grids. FedAvg 0.788 / 0.778 /
+   0.778 at K = 1 / 10 / 50; DiLoCo 0.799 / 0.797 / 0.788; FedAdam 0.798 / 0.798 / 0.790. The
+   outer optimisers are ahead of FedAvg by +0.002 to +0.036 per seed at every K (17 of 18 paired
+   differences positive; 10 beyond the 0.01 tie threshold, 8 ties), but the gap does **not grow
+   with K**: at this budget even FedAvg loses only one point from K = 1 to K = 50 (60 rounds). So
+   the pre-registered claim ("outer optimisers lose less as communication gets rarer") is not
+   supported here; what the panel shows is a small, consistent advantage of a tuned outer
+   optimiser at every K. (`experiments/outer` found large gaps at K = 10-50, but at 200 local
+   steps, far from convergence; with 3000 steps the gap mostly closes.)
+   Control: the FedAvg K = 10 eval runs have the same config as panel 1's FedAvg and give
+   identical numbers (the simulator is deterministic).
+
+**Flattening.** Accuracy gained over the last 20% of rounds (median over seeds): centralised
+-0.007, local 0.006, gossip complete 0.007, random-regular 0.008: flat by the 0.01 rule.
+FedAvg +0.011 [0.002, 0.012] and the ring +0.010 are at the threshold: still rising by about one
+point per 60 rounds. So FedAvg's and the ring's final numbers would rise by roughly a point with
+more rounds; the panel-1 tie with centralised and the panel-2 ring gap are within that.
 
 ## Caveats
 
@@ -165,4 +209,15 @@ full run uses width 8 and 3 seeds instead of width 16 and 5 (133 runs).
   on a network; wall time is compute.
 - The robustness panel uses one attack (scaling x10), on fixed Byzantine silos, with an honest
   server; other attacks (sign flip, ALIE, IPM) are in `experiments/robust/`.
-- Five seeds: differences of a point or two are within seed spread; read the paired differences.
+- Three seeds (budget): differences of a point or two are within seed spread; read the paired
+  differences. CNN width 8 (budget) reaches ~0.78-0.80; the width-16 pilot reached ~0.81.
+- The robustness attack is sign flip with scale 10, not the scale 1 of `experiments/robust`:
+  with long training a scale-1 flip by f < n/2 clients only shrinks the mean's step (it is not
+  an attack on the mean at all, given time), and `scaling` x10 boosts an honest direction, which
+  at the small scale even *raised* the mean's accuracy (it acts like a larger learning rate).
+  -10 x update reverses the mean's step for any f >= 1 of 10, so a collapse is the expected
+  outcome for the plain rules; the panel shows that the robust rules prevent it, not that the
+  attack is subtle. Gossip attacks act on the local update (`relative_to_anchor`).
+- ClippedGossip's tau comes from a no-attack pilot on the tuning seed (one rule, no grid); the
+  adaptive tau rule of the library was not used.
+- Panel 4's K = 1 runs are 3000 rounds of what is close to large-batch SGD.
