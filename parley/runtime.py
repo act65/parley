@@ -33,9 +33,10 @@ from parley.attacks import Attack, AttackContext, make_attack
 from parley.config import RunConfig
 from parley.data import FederatedDataset, batches, make_dataset
 from parley.models import Model, make_model
+from parley.outer import INNER_STATE_POLICIES, make_staleness, optimizer_from_config
 from parley.privacy import gaussian_mechanism
 from parley.topology import Topology, make_topology
-from parley.trainer import Trainer, make_optimizer
+from parley.trainer import Trainer
 from parley.types import Message, NodeState, PyTree
 
 __all__ = [
@@ -82,12 +83,16 @@ def build_algorithm(cfg: RunConfig) -> Algorithm:
         raise ValueError(f"unknown algorithm {a.name!r}; expected fedavg")
     if cfg.topology.name != "star":
         raise ValueError("fedavg needs topology.name=star (node 0 is the server)")
-    o = a.outer_optimizer
+    if a.inner_state not in INNER_STATE_POLICIES:
+        raise ValueError(f"algorithm.inner_state must be one of {INNER_STATE_POLICIES}, got {a.inner_state!r}")
+    st = a.staleness
     return FedAvg(
         aggregator=make_aggregator(a.aggregator, **a.aggregator_kwargs),
-        outer_optimizer=make_optimizer(o.name, o.learning_rate, o.momentum),
+        outer_optimizer=optimizer_from_config(a.outer_optimizer),
         client_message=a.client_message,
         weighted=a.weighted,
+        staleness=make_staleness(st.name, st.a, st.b),
+        inner_init=optimizer_from_config(cfg.trainer).init if a.inner_state == "reset" else None,
     )
 
 
@@ -114,7 +119,7 @@ def build_spec(cfg: RunConfig, n_nodes: int | None = None) -> RunSpec:
         raise ValueError("privacy.enabled requires algorithm.client_message=delta (see privacy.py)")
     input_shape, n_outputs, task = dataset_meta(dict(cfg.data), len(topology.data_nodes()))
     model = make_model(dict(cfg.model), input_shape, n_outputs, task)
-    trainer = Trainer(model, make_optimizer(cfg.trainer.name, cfg.trainer.learning_rate, cfg.trainer.momentum))
+    trainer = Trainer(model, optimizer_from_config(cfg.trainer))
     return RunSpec(
         cfg=cfg,
         topology=topology,

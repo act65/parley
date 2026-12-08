@@ -21,18 +21,23 @@ FedAvg (star topology). Server = data-less node; clients hold data.
     server_params + sum_i w_i (p_i - server_params) = sum_i w_i p_i for normalised weights.
   * Server outgoing: its params ("params").
   * Client merge: adopt the newest "params" message (highest round; ties -> lowest sender);
-    with no message, keep its own params.
+    with no message, keep its own params. The client's inner optimiser state is kept across
+    rounds (DiLoCo) unless ``inner_init`` is set, in which case it is reset to
+    ``inner_init(new_params)`` whenever the client adopts server params.
+  * Staleness (R5/R6): before aggregation each update is multiplied by ``staleness(s)``,
+    s = ctx.round - m.round (``parley.outer.make_staleness``; default constant 1 = no change).
 """
 from __future__ import annotations
 
 import dataclasses
-from typing import Mapping, Protocol, Sequence
+from typing import Callable, Mapping, Protocol, Sequence
 
 import jax
 import jax.numpy as jnp
 import optax
 
 from parley.aggregators import Aggregator, weighted_mean
+from parley.outer import constant, outer_apply
 from parley.types import Message, MessageKind, NodeState, PyTree
 
 __all__ = ["RoundContext", "Algorithm", "FedAvg", "tree_sub", "tree_add"]
@@ -82,6 +87,11 @@ class FedAvg:
     client_message: MessageKind = "delta"
     weighted: bool = True
     """Weight each update by the sender's ``n_samples``."""
+    staleness: Callable[[int], float] = constant
+    """Server multiplies an update of staleness s by ``staleness(s)`` before aggregating (R5)."""
+    inner_init: Callable[[PyTree], PyTree] | None = None
+    """None: clients keep their inner optimiser state across rounds. Else: reset to
+    ``inner_init(params)`` whenever a client adopts the server's params."""
 
     def __post_init__(self):
         if self.client_message not in ("delta", "params"):
@@ -105,23 +115,28 @@ class FedAvg:
     def merge(self, state: NodeState, messages: Sequence[Message], ctx: RoundContext) -> NodeState:
         if ctx.has_data:
             return self._client_merge(state, messages)
-        return self._server_merge(state, messages)
+        return self._server_merge(state, messages, ctx)
 
     def _client_merge(self, state: NodeState, messages: Sequence[Message]) -> NodeState:
         params_msgs = [m for m in messages if m.kind == "params"]
         if not params_msgs:
             return state
         newest = max(params_msgs, key=lambda m: (m.round, -m.sender))
+        if self.inner_init is not None:
+            return state.replace(params=newest.payload, opt_state=self.inner_init(newest.payload))
         return state.replace(params=newest.payload)
 
-    def _server_merge(self, state: NodeState, messages: Sequence[Message]) -> NodeState:
+    def _server_merge(self, state: NodeState, messages: Sequence[Message], ctx: RoundContext) -> NodeState:
         if not messages:
             return state
         deltas = [
             m.payload if m.kind == "delta" else tree_sub(m.payload, state.params) for m in messages
         ]
+        factors = [self.staleness(ctx.round - m.round) for m in messages]
+        if any(f != 1.0 for f in factors):
+            deltas = [jax.tree.map(lambda x, f=f: x * jnp.asarray(f, x.dtype), d) for d, f in zip(deltas, factors)]
         weights = jnp.asarray([m.n_samples for m in messages], jnp.float32) if self.weighted else None
         aggregate = self.aggregator(deltas, weights)
         pseudo_grad = jax.tree.map(jnp.negative, aggregate)
-        updates, outer = self.outer_optimizer.update(pseudo_grad, state.outer_opt_state, state.params)
-        return state.replace(params=optax.apply_updates(state.params, updates), outer_opt_state=outer)
+        params, outer = outer_apply(self.outer_optimizer, state.params, pseudo_grad, state.outer_opt_state)
+        return state.replace(params=params, outer_opt_state=outer)
