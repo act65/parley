@@ -6,7 +6,7 @@ Package `parley` (distribution name `parley-jax`; the name `parley` is taken on 
 Status: being brought into shape for a public GitHub release, a blog post and a CV entry
 (started 2026-12-08). The 2025 prototype is commit 4986179; the core refactor (architecture below,
 all listed defects fixed) landed 2026-12-08. Next: gossip (R3), robust aggregation + attacks (R4),
-outer optimisers for stale/noisy communication (R5), the FEMNIST demo and figures.
+the FEMNIST demo and figures. R5 (outer optimisers, staleness weighting) built 2026-12-08.
 
 ## Goal (what "done" looks like)
 
@@ -29,6 +29,8 @@ parley/
   aggregators.py  aggregate(updates, weights) -> pytree: mean, weighted_mean; AGGREGATORS registry
   algorithms.py   Algorithm protocol, RoundContext, FedAvg (pure: outgoing, merge)
   attacks.py      attack(key, message_var, AttackContext) -> message_var; ATTACKS registry ("none")
+  outer.py        R5: optimizer_from_config (sgd/nesterov, adam, adamw, fedadam, fedyogi); outer_step;
+                  NodeOuterStep (gossip hook); staleness functions constant/polynomial/hinge
   topology.py     Topology (adjacency, servers); star / ring / complete / random_regular; MH mixing weights
   privacy.py      clip-then-noise Gaussian mechanism + RDP accountant; what the guarantee covers
   config.py       RunConfig frozen dataclasses; strict from_mapping (unknown keys raise)
@@ -86,10 +88,26 @@ Register a new algorithm in `runtime.build_algorithm` (it currently accepts only
 requires `topology.name=star`; gossip will relax that).
 
 **FedAvg** (`FedAvg(aggregator=weighted_mean, outer_optimizer=optax.sgd(1.0), client_message="delta",
-weighted=True)`). Server merge: each message -> delta vs server params, `aggregator(deltas, weights)`
+weighted=True, staleness=outer.constant, inner_init=None)`). Server merge: each message -> delta vs server params, `aggregator(deltas, weights)`
 with weights = senders' `n_samples` (if `weighted`), pseudo-gradient `-aggregate` through
 `outer_optimizer` (state in `NodeState.outer_opt_state`, persists across rounds; R5). Default
 reproduces plain FedAvg (tested). Client merge: adopt the newest "params" message, else keep own.
+
+**Outer optimiser (`outer.py`, R5; as built 2026-12-08).** Config `algorithm.outer_optimizer`
+(`OptimizerConfig`: name sgd|adam|adamw|fedadam|fedyogi, learning_rate, momentum, nesterov,
+weight_decay, b1, b2, eps) -> `optimizer_from_config`. DiLoCo = sgd lr 0.7 momentum 0.9 nesterov,
+usually with `trainer.name=adamw`. `fedadam`/`fedyogi` are Reddi et al. 2021 Alg. 2 exactly (no bias
+correction, v0 = tau^2, eps = tau default 1e-3), NOT optax.adam/yogi. Inner state policy
+`algorithm.inner_state`: `keep` (default, DiLoCo: clients keep inner optimiser state across rounds)
+| `reset` (re-init whenever a client adopts server params; `FedAvg.inner_init`). Staleness
+`algorithm.staleness` {name constant|polynomial|hinge, a, b}: server multiplies each update by
+f(s), s = ctx.round - m.round, BEFORE aggregation, so the step is sum n_i f(s_i) d_i / sum n_i (a lone
+stale message is not re-normalised). f(0) = 1, so all-fresh == plain FedAvg bitwise.
+Gossip hook: `NodeOuterStep(base_algorithm, optimizer)` -> after `base.merge`, every data node sets
+`params = anchor + opt.update(anchor - mixed)`; needs `state.anchor` = round-start params (runtime
+sets it) and that base does not use `outer_opt_state`. Wire in `build_algorithm`:
+`NodeOuterStep(gossip, optimizer_from_config(a.outer_optimizer))` when the outer optimiser is not sgd 1.0.
+Experiment: `experiments/outer/`.
 
 **Aggregator (`aggregators.py`, R4).** `aggregate(updates: Sequence[pytree], weights: jax.Array | None) -> pytree`;
 register in `AGGREGATORS`; config `algorithm.aggregator` + `algorithm.aggregator_kwargs`.
