@@ -17,6 +17,7 @@ from parley.privacy import PrivacyConfig
 __all__ = [
     "OptimizerConfig",
     "TopologyConfig",
+    "StalenessConfig",
     "AlgorithmConfig",
     "AttackConfig",
     "DeliveryConfig",
@@ -29,10 +30,20 @@ __all__ = [
 @dataclasses.dataclass(frozen=True)
 class OptimizerConfig:
     name: str = "sgd"
-    """sgd | adam"""
+    """sgd | adam | adamw | fedadam | fedyogi (the last two: outer only; see parley/outer.py)."""
     learning_rate: float = 0.01
     momentum: float | None = None
     """sgd only; None = plain SGD."""
+    nesterov: bool = False
+    """sgd with momentum only: Nesterov momentum (DiLoCo's outer optimiser)."""
+    weight_decay: float = 0.0
+    """adamw only (decoupled weight decay)."""
+    b1: float | None = None
+    """adam/adamw/fedadam/fedyogi; None = the optimiser's default (0.9)."""
+    b2: float | None = None
+    """None = default (adam/adamw 0.999; fedadam/fedyogi 0.99)."""
+    eps: float | None = None
+    """None = default (adam/adamw 1e-8; fedadam/fedyogi: this is tau, default 1e-3)."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -48,6 +59,17 @@ class TopologyConfig:
 
 
 @dataclasses.dataclass(frozen=True)
+class StalenessConfig:
+    """Down-weighting of stale updates at the FedAvg server (FedAsync); see parley/outer.py."""
+
+    name: str = "constant"
+    """constant (f=1, plain FedAvg) | polynomial (1+s)^-a | hinge (1 if s<=b else 1/(a(s-b)+1))."""
+    a: float = 0.5
+    b: int = 4
+    """hinge only: staleness tolerated at full weight."""
+
+
+@dataclasses.dataclass(frozen=True)
 class AlgorithmConfig:
     name: str = "fedavg"
     client_message: str = "delta"
@@ -57,7 +79,12 @@ class AlgorithmConfig:
     weighted: bool = True
     """Weight updates by the senders' sample counts."""
     outer_optimizer: OptimizerConfig = OptimizerConfig(name="sgd", learning_rate=1.0)
-    """sgd lr 1.0 without momentum = plain FedAvg."""
+    """sgd lr 1.0 without momentum = plain FedAvg. DiLoCo: sgd lr 0.7 momentum 0.9 nesterov."""
+    staleness: StalenessConfig = StalenessConfig()
+    """Server-side weight f(s) on an update of staleness s; constant = unchanged FedAvg."""
+    inner_state: str = "keep"
+    """keep (clients keep their inner optimiser state across rounds, as DiLoCo) | reset
+    (re-initialised whenever a client adopts the server's params)."""
 
 
 @dataclasses.dataclass(frozen=True)

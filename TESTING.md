@@ -19,6 +19,7 @@ directory on the command line if you add other top-level directories.
 |---|---|---|
 | `-m "not expensive"` | 166 passed, 7 deselected | 116-147 s |
 | `-m "not expensive" -n 4 --dist loadfile` | 166 passed | 86 s |
+| `-m "not expensive" -n 4 --dist loadfile`, after R5 (2026-12-08, load 38, FEMNIST experiment running alongside) | 227 passed | 272 s |
 | `-m "not slow and not network and not expensive"` | 152 passed | 50 s |
 | `test_femnist_fedavg.py --run-expensive` (FEMNIST cache in `$FEMNIST_DIR`) | 1 | 47 s |
 
@@ -59,6 +60,13 @@ run by the author: devbox has no docker).
 | FedAvg beats every silo trained alone on the pooled held-out set; untrained control far worse | `integration/test_simulate.py::test_fedavg_beats_every_silo_alone_on_pooled_heldout` |
 | synthetic data fixed across calls (legacy re-sampled each epoch), held-out disjoint | `unit/test_data_synthetic.py` |
 | jitted local update == manual SGD; no retrace with new data | `unit/test_models_trainer.py` |
+| R5 outer SGD lr 1 == FedAvg for every inner optimiser (sgd, momentum, nesterov, adam, adamw) x inner state keep/reset, vs hand-written optimisers; keep != reset (control) | `numerical/test_outer_rounds.py` |
+| R5 outer Nesterov == `b = mu b + g; x -= lr (g + mu b)` over 6 rounds, unequal weights; momentum persists (memoryless control differs) | `numerical/test_outer_optimizers.py::test_outer_nesterov_*`, `::test_outer_momentum_lost_*` |
+| R5 FedAdam / FedYogi == Reddi et al. 2021 Alg. 2 in numpy (Yogi sign takes both values); != optax.adam (bias correction) | `numerical/test_outer_optimizers.py::test_fed_adaptive_*` |
+| R5 staleness f(s) by hand; server step = sum n_i f(s_i) d_i / sum n_i; all fresh -> bitwise plain FedAvg; lone stale message not re-normalised | `unit/test_outer.py`, `numerical/test_outer_optimizers.py::test_stale_*`, `::test_all_fresh_*`, `::test_single_stale_*`, `integration/test_outer_simulate.py::test_async_*`, `::test_sync_staleness_*` |
+| R5 gossip hook `NodeOuterStep`: sgd(1) == base; Nesterov == per-node recursion on a 3-node path with MH weights | `numerical/test_outer_optimizers.py::test_gossip_*` |
+| R5 config -> DiLoCo (adamw inner, Nesterov outer) in the simulator == replay of the server's messages; inner AdamW count keeps growing (keep) / is 0 (reset) | `integration/test_outer_simulate.py` |
+| R5 heterogeneous quadratics, K=50, eta=0.01: outer Nesterov reaches the target in <= 0.67x FedAvg's rounds (seeds 0-3); boundary pinned: at eta=0.5 it does not help; dead control (lr 0) never reaches it | `numerical/test_outer_quadratic.py` |
 | MH mixing weights doubly stochastic, gossip converges to the mean (control: naive weights do not) | `numerical/test_mixing.py` |
 
 What was measured rather than assumed, for the learning test: with the legacy *linear* target a
@@ -90,3 +98,27 @@ re-create from this table).
 
 A test bug found this way: the noise-freshness test first used a 41-parameter model, where a
 null correlation of 0.29 is within 2 standard errors. It now uses ~640 parameters and a 5 se bound.
+
+## Mutation check, R5 outer optimisers (2026-12-08)
+
+Each applied alone to `parley/outer.py` / `parley/algorithms.py`; the outer test files were run.
+15 of 16 killed; the survivor is an equivalent mutant.
+
+| mutation | killed by |
+|---|---|
+| FedAdam bias-corrected (optax-style) | `test_outer_optimizers::test_fed_adaptive_matches_paper_equations[fedadam]` |
+| Yogi sign flipped | `::test_fed_adaptive_matches_paper_equations[fedyogi]` |
+| v0 = 0 instead of tau^2 | `::test_fed_adaptive_matches_paper_equations[fedadam]` |
+| tau inside the sqrt | `::test_fed_adaptive_matches_paper_equations[fedadam]` |
+| staleness factors ignored | `::test_stale_server_step_is_scaled_weighted_mean`, `::test_single_stale_message_is_not_renormalised` |
+| staleness on the weights (re-normalised) | `::test_stale_server_step_is_scaled_weighted_mean[hinge-2.0-0]`, `::test_single_stale_*` |
+| polynomial (s)^-a instead of (1+s)^-a | `test_outer::test_staleness_values_by_hand` |
+| hinge `s < b` instead of `s <= b` | survived: equivalent (both branches give 1 at s = b) |
+| inner_state=reset ignored | `test_outer_rounds::...[momentum-reset]` (and nesterov, adam, adamw) |
+| inner state always reset | `test_outer_rounds::...[momentum-keep]` |
+| gossip pseudo-gradient sign | `test_outer::test_outer_step_sgd1_returns_target` |
+| gossip outer step from mixed, not anchor | `test_outer::test_node_outer_step_contract` |
+| gossip outer state not persisted | `test_outer_optimizers::test_gossip_outer_nesterov_matches_per_node_recursion` |
+| nesterov flag dropped from config | `test_outer::test_nesterov_flag_reaches_optax` |
+| adamw weight decay dropped | `test_outer::test_adamw_applies_decoupled_weight_decay` |
+| server outer state re-initialised every round | `test_outer_optimizers::test_outer_nesterov_matches_hand_recursion_over_rounds` |

@@ -42,6 +42,25 @@ overridden on the command line, e.g. `privacy.enabled=true`, `local_steps=10`, `
 FEMNIST: `python scripts/get_femnist.py` (see `parley/data/README.md`), then `data=femnist model=cnn`.
 For docker, the repo's `data/` directory is mounted read-only; set `DATA=femnist MODEL=cnn`.
 
+## Outer optimisers and stale messages (R5)
+
+For infrequent communication (many `local_steps` per round) the server can treat the averaged
+client update as a pseudo-gradient for an optimiser of its own (`parley/outer.py`):
+
+```bash
+# DiLoCo: inner AdamW, outer Nesterov momentum
+uv run python -m parley.simulate local_steps=50 trainer.name=adamw trainer.learning_rate=1e-3 \
+    algorithm.outer_optimizer.learning_rate=0.7 algorithm.outer_optimizer.momentum=0.9 \
+    algorithm.outer_optimizer.nesterov=true
+# FedAdam / FedYogi (Reddi et al. 2021): algorithm.outer_optimizer.name=fedadam learning_rate=0.01
+# asynchronous delivery with stale updates down-weighted by (1 + s)^-0.5:
+uv run python -m parley.simulate delivery.max_delay=3 algorithm.staleness.name=polynomial
+```
+
+The default (outer SGD, lr 1, constant staleness weight) is plain FedAvg. Clients keep their
+inner optimiser state across rounds (`algorithm.inner_state=keep`, as in DiLoCo; `reset` re-inits
+it each round). Results on FEMNIST: `experiments/outer/`.
+
 ## Layout
 
 See `CLAUDE.md` for the architecture, the public interfaces and the list of fixed defects of the

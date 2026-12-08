@@ -1,0 +1,183 @@
+{
+ "phase": "tune",
+ "arm": "fedavg",
+ "K": 1,
+ "lr": 0.5,
+ "seed": 100,
+ "staleness": "constant",
+ "max_delay": 0,
+ "total_steps": 200,
+ "wall_s": 129.91703152656555,
+ "rows": [
+  {
+   "round": 19,
+   "local_steps": 20,
+   "accuracy": 0.07860262046691459,
+   "loss": 3.701753499726541,
+   "max_staleness": 0
+  },
+  {
+   "round": 39,
+   "local_steps": 40,
+   "accuracy": 0.048762736297070196,
+   "loss": 3.6816011748806705,
+   "max_staleness": 0
+  },
+  {
+   "round": 59,
+   "local_steps": 60,
+   "accuracy": 0.04548762734366643,
+   "loss": 3.6888745018488454,
+   "max_staleness": 0
+  },
+  {
+   "round": 79,
+   "local_steps": 80,
+   "accuracy": 0.04548762734366643,
+   "loss": 3.675259936844938,
+   "max_staleness": 0
+  },
+  {
+   "round": 99,
+   "local_steps": 100,
+   "accuracy": 0.06477438028375829,
+   "loss": 3.6792784427798297,
+   "max_staleness": 0
+  },
+  {
+   "round": 119,
+   "local_steps": 120,
+   "accuracy": 0.10152838464820924,
+   "loss": 3.657398649698782,
+   "max_staleness": 0
+  },
+  {
+   "round": 139,
+   "local_steps": 140,
+   "accuracy": 0.06550218411104475,
+   "loss": 3.659233051269509,
+   "max_staleness": 0
+  },
+  {
+   "round": 159,
+   "local_steps": 160,
+   "accuracy": 0.10844250295576917,
+   "loss": 3.6586071782063536,
+   "max_staleness": 0
+  },
+  {
+   "round": 179,
+   "local_steps": 180,
+   "accuracy": 0.046579330611914355,
+   "loss": 3.657688713837225,
+   "max_staleness": 0
+  },
+  {
+   "round": 199,
+   "local_steps": 200,
+   "accuracy": 0.08151382861829741,
+   "loss": 3.6464393059065596,
+   "max_staleness": 0
+  }
+ ],
+ "config": {
+  "seed": 100,
+  "n_rounds": 200,
+  "local_steps": 1,
+  "batch_size": 32,
+  "eval_every": 20,
+  "results_dir": "results/",
+  "data": {
+   "name": "femnist",
+   "max_writers": 60,
+   "seed": 0,
+   "test_fraction": 0.2,
+   "min_samples_per_writer": 10,
+   "n_silos": null,
+   "data_dir": null
+  },
+  "model": {
+   "name": "cnn",
+   "depth": 2,
+   "width": 16
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.05,
+   "momentum": null,
+   "nesterov": false,
+   "weight_decay": 0.0,
+   "b1": null,
+   "b2": null,
+   "eps": null
+  },
+  "topology": {
+   "name": "star",
+   "n_nodes": 4,
+   "degree": 2,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "fedavg",
+   "client_message": "delta",
+   "aggregator": "weighted_mean",
+   "aggregator_kwargs": {},
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "sgd",
+    "learning_rate": 0.5,
+    "momentum": null,
+    "nesterov": false,
+    "weight_decay": 0.0,
+    "b1": null,
+    "b2": null,
+    "eps": null
+   },
+   "staleness": {
+    "name": "constant",
+    "a": 0.5,
+    "b": 4
+   },
+   "inner_state": "keep"
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "none",
+   "byzantine": [],
+   "kwargs": {}
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 0.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T19:07:42+00:00",
+  "commit": null,
+  "commit_short": null,
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.11.18",
+  "jax": "0.10.2",
+  "flax": "0.12.8",
+  "host": "devbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "cpu"
+ }
+}

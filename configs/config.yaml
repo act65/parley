@@ -14,10 +14,15 @@ batch_size: 16
 eval_every: 1
 results_dir: results/
 
-trainer:                # local (inner) optimiser
+trainer:                # local (inner) optimiser: sgd | adam | adamw
   name: sgd
   learning_rate: 0.01
   momentum: null
+  nesterov: false
+  weight_decay: 0.0     # adamw only
+  b1: null              # null = optimiser default
+  b2: null
+  eps: null
 
 topology:
   name: star            # star (node 0 = data-less server) | ring | complete | random_regular
@@ -31,10 +36,20 @@ algorithm:
   aggregator: weighted_mean
   aggregator_kwargs: {}
   weighted: true        # weight by senders' sample counts
-  outer_optimizer:      # sgd lr=1.0 without momentum == plain FedAvg
-    name: sgd
+  outer_optimizer:      # sgd lr=1.0 without momentum == plain FedAvg; also fedadam | fedyogi
+    name: sgd           # DiLoCo: sgd, learning_rate 0.7, momentum 0.9, nesterov true
     learning_rate: 1.0
     momentum: null
+    nesterov: false
+    weight_decay: 0.0
+    b1: null
+    b2: null
+    eps: null           # fedadam/fedyogi: tau (default 1e-3)
+  staleness:            # server weight f(s), s = round - message round (FedAsync)
+    name: constant      # constant | polynomial (1+s)^-a | hinge 1 if s<=b else 1/(a(s-b)+1)
+    a: 0.5
+    b: 4
+  inner_state: keep     # keep (DiLoCo) | reset: clients' inner optimiser state across rounds
 
 privacy:
   enabled: false
