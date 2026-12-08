@@ -26,10 +26,22 @@ the Byzantine node then reports that sample count in its ``Message`` instead of 
 attack.kwargs.report_n_samples=1e9`` lies without changing the payload; combined with
 ``sign_flip`` it hijacks ``weighted_mean``. Robust aggregators ignore weights (``aggregators.py``).
 
+**Attacks on params (gossip).** Gossip sends params, and the attack sees what is sent. Applied
+to params, ``sign_flip`` sends ``-x`` (a point at distance 2|x| from the honest models, not an
+inverted update) and ``scaling`` sends ``factor * x`` (arbitrarily far for a large factor: the
+"large params" attack). The reserved kwarg ``relative_to_anchor=true`` (any non-omniscient
+attack, "params" messages only) applies the attack to the node's local update instead:
+``anchor + fn(x - anchor)``, with ``anchor`` = its round-start params (``AttackContext.anchor``,
+filled by the runtime). Then ``sign_flip`` inverts the local progress (``2 anchor - x``),
+``scaling`` boosts it and ``gaussian`` sends ``anchor + noise``: the gossip analogue of the update
+attacks used against FedAvg. Default off (the payload is attacked as is, as before).
+
 **Omniscient attacks (simulator only).** ``alie`` and ``ipm`` set ``omniscient = True`` and need
 ``context.honest``: the payloads the honest data-holding nodes send in the same round (after
 privacy). The simulator fills it in two phases (``simulate.py``: honest data nodes send first,
-then Byzantine ones see their payloads). The HTTP node never fills it (a real attacker would
+then Byzantine ones see their payloads). In gossip ``honest`` holds the params of EVERY honest
+node of the round (network-wide statistics, a stronger attacker than the per-neighbourhood
+mu_{N_i} of He et al. 2022), and every out-neighbour gets the same message. The HTTP node never fills it (a real attacker would
 need to observe the other nodes' traffic), so an omniscient attack there raises ValueError on
 its first message.
 """
@@ -74,6 +86,8 @@ class AttackContext:
     """Payloads sent this round by the honest data-holding nodes (simulator only; else None)."""
     n_byzantine: int = 0
     """Number of Byzantine nodes in the run (``len(attack.byzantine)``)."""
+    anchor: PyTree | None = None
+    """The node's round-start params (``NodeState.anchor``), for ``relative_to_anchor`` attacks."""
 
 
 AttackFn = Callable[[jax.Array, PyTree, AttackContext], PyTree]
@@ -88,6 +102,8 @@ class Attack:
     """Needs ``context.honest`` (simulator only)."""
     report_n_samples: float | None = None
     """If set, the Byzantine node reports this sample count instead of its true one."""
+    relative_to_anchor: bool = False
+    """If set, a "params" payload x is attacked as an update: sends anchor + fn(x - anchor)."""
 
     def __call__(self, key: jax.Array, message_var: PyTree, context: AttackContext) -> PyTree:
         if self.omniscient and context.honest is None:
@@ -95,7 +111,17 @@ class Attack:
                 "omniscient attack needs the honest payloads (AttackContext.honest); it runs only in "
                 "the simulator, not over HTTP"
             )
-        return self.fn(key, message_var, context)
+        if not self.relative_to_anchor:
+            return self.fn(key, message_var, context)
+        if context.kind != "params" or context.anchor is None:
+            raise ValueError(
+                f"relative_to_anchor attacks a 'params' payload against the node's anchor; got kind "
+                f"{context.kind!r}, anchor {'missing' if context.anchor is None else 'given'}"
+            )
+        anchor = context.anchor
+        update = jax.tree.map(lambda x, a: x - a, message_var, anchor)
+        out = self.fn(key, update, context)
+        return jax.tree.map(lambda a, u, x: (a + u).astype(x.dtype), anchor, out, message_var)
 
 
 def is_omniscient(attack: Callable) -> bool:
@@ -171,15 +197,23 @@ ATTACKS: dict[str, Callable[..., Callable]] = {
 
 
 def make_attack(name: str, **kwargs) -> Callable:
-    """Build an attack; the reserved kwarg ``report_n_samples`` (any attack) sets the lie."""
+    """Build an attack. Reserved kwargs (any attack): ``report_n_samples`` sets the lie;
+    ``relative_to_anchor`` (bool) attacks a params payload as an update (not with omniscient attacks)."""
     if name not in ATTACKS:
         raise ValueError(f"unknown attack {name!r}; known: {sorted(ATTACKS)}")
     lie = kwargs.pop("report_n_samples", None)
+    relative = bool(kwargs.pop("relative_to_anchor", False))
     attack = ATTACKS[name](**kwargs)
-    if lie is None:
+    if lie is None and not relative:
         return attack
-    if not float(lie) >= 0:
+    if lie is not None and not float(lie) >= 0:
         raise ValueError(f"report_n_samples must be >= 0, got {lie}")
-    if isinstance(attack, Attack):
-        return dataclasses.replace(attack, report_n_samples=float(lie))
-    return Attack(attack, omniscient=is_omniscient(attack), report_n_samples=float(lie))
+    if not isinstance(attack, Attack):
+        attack = Attack(attack, omniscient=is_omniscient(attack))
+    if relative and attack.omniscient:
+        raise ValueError(
+            f"relative_to_anchor is not supported for the omniscient attack {name!r}: its honest "
+            "statistics are of the payloads (params), not of updates"
+        )
+    return dataclasses.replace(attack, report_n_samples=None if lie is None else float(lie),
+                               relative_to_anchor=relative)

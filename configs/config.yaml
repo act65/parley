@@ -32,6 +32,7 @@ topology:
 
 algorithm:
   name: fedavg          # fedavg (star) | gossip (ring, complete, random_regular; sends params)
+  gossip_rule: mix      # gossip only: mix (D-PSGD) | clipped (ClippedGossip: aggregator_kwargs tau, tau_rule, delta)
   client_message: delta # delta | params
   aggregator: weighted_mean
   aggregator_kwargs: {}
