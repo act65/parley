@@ -12,6 +12,7 @@ Outgoing pipeline of node i in round r (``outgoing``):
     payload, kind = algorithm.outgoing(state, ctx)
     if privacy.enabled and node has data:  payload = gaussian_mechanism(k_noise(i, r), payload, C, sigma)
     if i is Byzantine:                     payload = attack(k_attack(i, r), payload, AttackContext)
+                                           n_samples = attack.report_n_samples or the true count
     Message(payload, sender=i, round=r, n_samples, kind)   -- the SAME message goes to every out-neighbour
 
 Randomness: all keys derive from ``cfg.seed``: initial params are shared by every node
@@ -29,7 +30,7 @@ import numpy as np
 
 from parley.aggregators import make_aggregator
 from parley.algorithms import Algorithm, FedAvg, RoundContext
-from parley.attacks import Attack, AttackContext, make_attack
+from parley.attacks import Attack, AttackContext, make_attack, reported_n_samples
 from parley.config import RunConfig
 from parley.data import FederatedDataset, batches, make_dataset
 from parley.models import Model, make_model
@@ -186,8 +187,11 @@ class NodeRuntime:
         self.state = s.replace(params=params, opt_state=opt_state, anchor=s.params)
         return {"train_loss": float(np.mean(losses))}
 
-    def outgoing(self, r: int) -> Message:
+    def outgoing(self, r: int, honest: tuple[PyTree, ...] | None = None) -> Message:
+        """``honest``: the honest data nodes' payloads of round r, for omniscient attacks (R4,
+        simulator only; see ``attacks.py``). Ignored by honest nodes."""
         spec, cfg = self.spec, self.spec.cfg
+        n_samples = float(self.n_samples)
         payload, kind = spec.algorithm.outgoing(self.state, self.context(r))
         if cfg.privacy.enabled and self.has_data:
             if kind != "delta":
@@ -196,9 +200,11 @@ class NodeRuntime:
             payload = gaussian_mechanism(key, payload, cfg.privacy.clip_norm, cfg.privacy.noise_multiplier)
         if self.byzantine:
             key = jax.random.fold_in(node_key(cfg.seed, self.node_id, STREAM_ATTACK), r)
-            ctx = AttackContext(self.node_id, r, kind, self.n_samples, self.out_neighbours)
+            ctx = AttackContext(self.node_id, r, kind, self.n_samples, self.out_neighbours,
+                                honest=honest, n_byzantine=len(cfg.attack.byzantine))
             payload = spec.attack(key, payload, ctx)
-        return Message(payload=payload, sender=self.node_id, round=r, n_samples=float(self.n_samples), kind=kind)
+            n_samples = reported_n_samples(spec.attack, ctx)  # an attack may lie about its weight
+        return Message(payload=payload, sender=self.node_id, round=r, n_samples=n_samples, kind=kind)
 
     def merge(self, r: int, messages: Sequence[Message]) -> dict[str, Any]:
         messages = sorted(messages, key=lambda m: (m.sender, m.round))
