@@ -2,6 +2,7 @@
 
     simulate(runtimes, n_rounds, network, eval_every=1) -> SimulationResult
     run(cfg: RunConfig, dataset=None) -> SimulationResult      builds everything from config
+    python -m deai.simulate <hydra overrides>                  writes <results_dir>/simulation.json
 
 Each round r: the network clock is set to r; every data-holding node runs ``local_phase`` and
 sends; every data-less node drains, merges and sends; every data-holding node drains and merges
@@ -82,3 +83,34 @@ def run(cfg: RunConfig, dataset: FederatedDataset | None = None) -> SimulationRe
     d = cfg.delivery
     network = MemoryNetwork(spec.topology.n_nodes, d.max_delay, d.drop_prob, delivery_key(cfg.seed))
     return simulate(runtimes, cfg.n_rounds, network, cfg.eval_every)
+
+
+def main() -> None:
+    import json
+    import logging
+    from pathlib import Path
+
+    import hydra
+    from omegaconf import DictConfig, OmegaConf
+
+    from deai.provenance import run_provenance
+
+    @hydra.main(version_base="1.3", config_path="../configs", config_name="config")
+    def _main(dcfg: DictConfig) -> None:
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", force=True)
+        cfg = RunConfig.from_mapping(OmegaConf.to_container(dcfg, resolve=True))
+        res = run(cfg)
+        for r, row in enumerate(res.history):
+            logging.info("round %d: %s", r, {k: round(v, 5) for k, v in row[0].items() if isinstance(v, float)})
+        out = Path(cfg.results_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / "simulation.json"
+        path.write_text(json.dumps({"history": res.history, "config": cfg.to_dict(),
+                                    "provenance": run_provenance()}, indent=1))
+        logging.info("wrote %s", path)
+
+    _main()
+
+
+if __name__ == "__main__":
+    main()
