@@ -1,0 +1,206 @@
+{
+ "arm": "star",
+ "seed": 1,
+ "rows": [
+  {
+   "round": 4,
+   "acc_mean": 0.08772336999566076,
+   "acc_min": 0.08772336999566076,
+   "acc_max": 0.08772336999566076,
+   "loss_mean": 3.7499760939035265,
+   "consensus": 0.0,
+   "messages_sent": 16,
+   "messages_delivered": 16,
+   "bytes_sent": 3277504,
+   "bytes_delivered": 3277504
+  },
+  {
+   "round": 8,
+   "acc_mean": 0.11185889995258572,
+   "acc_min": 0.11185889995258572,
+   "acc_max": 0.11185889995258572,
+   "loss_mean": 3.6725509501466287,
+   "consensus": 0.0,
+   "messages_sent": 16,
+   "messages_delivered": 16,
+   "bytes_sent": 3277504,
+   "bytes_delivered": 3277504
+  },
+  {
+   "round": 12,
+   "acc_mean": 0.10559294517174705,
+   "acc_min": 0.10559294517174705,
+   "acc_max": 0.10559294517174705,
+   "loss_mean": 3.602262435420867,
+   "consensus": 0.0,
+   "messages_sent": 16,
+   "messages_delivered": 16,
+   "bytes_sent": 3277504,
+   "bytes_delivered": 3277504
+  },
+  {
+   "round": 16,
+   "acc_mean": 0.2162914834337352,
+   "acc_min": 0.2162914834337352,
+   "acc_max": 0.2162914834337352,
+   "loss_mean": 3.5402939456276616,
+   "consensus": 0.0,
+   "messages_sent": 16,
+   "messages_delivered": 16,
+   "bytes_sent": 3277504,
+   "bytes_delivered": 3277504
+  },
+  {
+   "round": 20,
+   "acc_mean": 0.23996286848410844,
+   "acc_min": 0.23996286848410844,
+   "acc_max": 0.23996286848410844,
+   "loss_mean": 3.375577944230801,
+   "consensus": 0.0,
+   "messages_sent": 16,
+   "messages_delivered": 16,
+   "bytes_sent": 3277504,
+   "bytes_delivered": 3277504
+  }
+ ],
+ "train_loss": [
+  4.047234773635864,
+  3.8984199464321136,
+  3.920345366001129,
+  3.8070507645606995,
+  3.787458211183548,
+  3.724240094423294,
+  3.7441070675849915,
+  3.7341062128543854,
+  3.7160694897174835,
+  3.6457974910736084,
+  3.68654465675354,
+  3.6081190705299377,
+  3.6705694794654846,
+  3.6269643306732178,
+  3.5817574560642242,
+  3.577166050672531,
+  3.515818178653717,
+  3.5396057963371277,
+  3.4625306725502014,
+  3.3833415806293488
+ ],
+ "message_bytes": 204844,
+ "n_data_nodes": 8,
+ "n_train": [
+  2119,
+  2380,
+  2247,
+  2398,
+  2002,
+  1905,
+  2248,
+  1919
+ ],
+ "n_pooled_test": 4309,
+ "wall_s": 39.9,
+ "config": {
+  "seed": 1,
+  "n_rounds": 20,
+  "local_steps": 5,
+  "batch_size": 32,
+  "eval_every": 4,
+  "results_dir": "/home/act65/repos/agent-a7213721c3381aba1/experiments/gossip/results",
+  "data": {
+   "name": "femnist",
+   "max_writers": 96,
+   "seed": 1
+  },
+  "model": {
+   "name": "cnn",
+   "depth": 2,
+   "width": 16
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.1,
+   "momentum": null
+  },
+  "topology": {
+   "name": "star",
+   "n_nodes": 9,
+   "degree": 2,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "fedavg",
+   "client_message": "delta",
+   "aggregator": "weighted_mean",
+   "aggregator_kwargs": {},
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "sgd",
+    "learning_rate": 1.0,
+    "momentum": null
+   }
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "none",
+   "byzantine": [],
+   "kwargs": {}
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 0.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T19:41:20+00:00",
+  "commit": null,
+  "commit_short": null,
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.11.18",
+  "jax": "0.10.2",
+  "flax": "0.12.8",
+  "host": "devbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "(default)"
+ },
+ "args": {
+  "tag": "main",
+  "arms": [
+   "star",
+   "complete",
+   "rr",
+   "ring",
+   "none"
+  ],
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "n_nodes": 8,
+  "writers": 96,
+  "rounds": 20,
+  "local_steps": 5,
+  "batch_size": 32,
+  "lr": 0.1,
+  "width": 16,
+  "degree": 4,
+  "eval_every": 4
+ }
+}

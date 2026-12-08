@@ -72,7 +72,7 @@ def summary(runs: dict[str, list[dict]], tag: str) -> str:
         lines.append(f"| {LABEL[arm]} | {fmt(acc)} | {fmt(worst)} | {fmt(delta, '{:+.3f}') if len(delta) else '-'} "
                      f"| {fmt(cons, '{:.3g}')} | {msgs} | {mb:.2f} | {np.median(wall):.0f} |")
     prov = any_run["provenance"]
-    lines += ["", f"Provenance: commit {prov.get('commit')}, dirty={prov.get('dirty')}, host {prov.get('host')}, "
+    lines += ["", f"Provenance: commit {prov.get('commit')} ({prov.get('commit_source', 'git')}), dirty={prov.get('dirty')}, host {prov.get('host')}, "
               f"{prov.get('utc')}."]
     return "\n".join(lines) + "\n"
 
@@ -116,6 +116,10 @@ def main() -> None:
     axes[0].set(xlabel="round", ylabel="pooled held-out accuracy (mean over nodes)")
     axes[1].set(xlabel="round", ylabel="consensus distance (1/n) sum ||x_i - xbar||^2", yscale="log")
     axes[0].legend(frameon=False, fontsize=9)
+    from matplotlib.ticker import MaxNLocator
+
+    for ax in axes[:2]:
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
     for ax in axes:
         ax.grid(alpha=0.25, lw=0.5)
         for s in ("top", "right"):
