@@ -24,7 +24,7 @@ uv run python -m parley.simulate n_rounds=20
 uv run python scripts/launch_local.py --n-nodes 4 --results-dir results/local -- n_rounds=20
 
 # the same job as 4 docker containers -> results/docker/node-<id>.json   (or: make demo-docker)
-mkdir -p results/docker data && docker compose -f deploy/docker/compose.yaml up --build
+docker compose up --build
 ```
 
 One node by hand (this is the interface the docker and GCP deployments use):

@@ -1,0 +1,9 @@
+# Quickstart: run a 4-node federated job (one container per node, talking HTTP) on synthetic data.
+#
+#   docker compose up --build        # results land in results/docker/node-<id>.json
+#   docker compose down
+#
+# Options (topology, rounds, dataset, extra Hydra overrides) are documented in
+# deploy/docker/compose.yaml; e.g.  TOPOLOGY=ring N_ROUNDS=30 docker compose up
+include:
+  - deploy/docker/compose.yaml

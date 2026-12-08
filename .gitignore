@@ -191,3 +191,7 @@ notes/private/
 
 # Claude Code local state (worktrees, settings)
 .claude/
+/results/*
+!/results/docker/
+/results/docker/*
+!/results/docker/.gitkeep

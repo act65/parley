@@ -36,6 +36,10 @@ def render(n: int, port: int = 5000) -> str:
            "      GIT_COMMIT: ${GIT_COMMIT:-unknown}",
            "  image: parley-node:latest",
            '  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"',
+           "  # Hard per-container limits so a demo cannot exhaust the host (a node that exceeds",
+           "  # its memory is OOM-killed, not the machine). Raise for FEMNIST: NODE_MEM_LIMIT=4g.",
+           "  mem_limit: ${NODE_MEM_LIMIT:-1g}",
+           "  cpus: ${NODE_CPUS:-1.0}",
            "  volumes:",
            "    - ${RESULTS_HOST_DIR:-../../results/docker}:/app/results",
            "    - ${DATA_HOST_DIR:-../../data}:/app/data:ro",
@@ -54,7 +58,8 @@ def render(n: int, port: int = 5000) -> str:
                 "      MODEL: ${MODEL:-mlp}",
                 "      EXTRA_OVERRIDES: ${EXTRA_OVERRIDES:-}",
                 "      FEMNIST_DIR: /app/data/femnist",
-                "      RESULTS_DIR: /app/results"]
+                "      RESULTS_DIR: /app/results",
+                "      XLA_FLAGS: --xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"]
     return "\n".join(out) + "\n"
 
 
