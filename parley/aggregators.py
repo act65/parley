@@ -18,7 +18,7 @@ Robust aggregators (R4). n = number of updates, k = number of Byzantine (arbitra
     trimmed_mean       trim (int count per side, k <= b         b = trim, or floor(trim * n) for a float
                        or float fraction < 0.5)
     krum               f, m=1 (m > 1: Multi-Krum) k <= f, needs n >= 2f + 3 (Blanchard et al. 2017)
-    geometric_median   nu, max_iter, tol         k < n/2          smoothed Weiszfeld (RFA, Pillutla et al. 2022)
+    geometric_median   nu, max_iter, tol         k < n/2          Weiszfeld + Vardi-Zhang step (RFA, Pillutla et al. 2022)
     centered_clipping  tau, n_iter=1             any k per call: |out - centre| <= n_iter * tau;
                                                  the fixed point (n_iter -> inf) has breakdown 1/2
                                                  (Karimireddy, He & Jaggi 2021)
@@ -183,13 +183,27 @@ def krum(updates: Sequence[PyTree], weights: jax.Array | None = None, *, f: int,
 
 
 def _weiszfeld(x: jax.Array, nu: float, max_iter: int, tol: float) -> jax.Array:
-    """Smoothed Weiszfeld (RFA): v <- sum_i b_i x_i / sum_i b_i, b_i = 1 / max(nu, |v - x_i|),
-    started at the mean; stops when the step is < tol * (1 + |v|) or after max_iter steps."""
+    """Weiszfeld's iteration with the Vardi & Zhang (2000) step at data points, started at the mean:
+
+        w_i = 1 / |v - x_i| for inputs farther than nu from v (others "coincide" with v, eta of them)
+        T = sum_i w_i x_i / sum_i w_i,   r = |sum_i w_i (x_i - v)|,   g = min(1, eta / r)
+        v <- (1 - g) T + g v
+
+    With eta = 0 this is plain Weiszfeld. The smoothed step of RFA, w_i = 1 / max(nu, |v - x_i|),
+    stalls when an iterate lands on an input (weight 1/nu): an attacker who sends the mean of the
+    others sits exactly at the start point (ALIE with z = 0 does). Vardi-Zhang leaves a data point
+    unless it is the median (r <= eta). Stops when the step is < tol * (1 + |v|) or after max_iter."""
 
     def step(v):
         dist = jnp.sqrt(jnp.sum((x - v) ** 2, axis=1))
-        b = 1.0 / jnp.maximum(nu, dist)
-        return (b @ x) / jnp.sum(b)
+        far = dist > nu
+        w = jnp.where(far, 1.0 / jnp.where(far, dist, 1.0), 0.0)
+        sw = jnp.sum(w)
+        t = jnp.where(sw > 0, (w @ x) / jnp.where(sw > 0, sw, 1.0), v)
+        r = jnp.sqrt(jnp.sum((w @ (x - v)) ** 2))
+        eta = jnp.sum(~far).astype(x.dtype)
+        g = jnp.where(r > 0, jnp.minimum(1.0, eta / jnp.where(r > 0, r, 1.0)), 1.0)
+        return (1.0 - g) * t + g * v
 
     def cond(c):
         i, _, moving = c
@@ -213,9 +227,10 @@ def geometric_median(
     max_iter: int = 500,
     tol: float = 1e-6,
 ) -> PyTree:
-    """Geometric median argmin_v sum_i |v - u_i| (global L2) by smoothed Weiszfeld, as in RFA
+    """Geometric median argmin_v sum_i |v - u_i| (global L2) by Weiszfeld's algorithm, as in RFA
     (Pillutla, Kakade & Harchaoui 2022) with uniform alphas: ``weights`` are ignored (see the
-    module's weight policy). ``nu`` > 0 smooths the objective near data points. Breakdown 1/2."""
+    module's weight policy). ``nu``: inputs closer than nu to the iterate count as coinciding
+    with it (Vardi-Zhang step; see ``_weiszfeld`` for why not RFA's smoothing). Breakdown 1/2."""
     x, unravel = flatten_updates(updates)
     return unravel(_weiszfeld(x, nu, max_iter, tol))
 

@@ -266,7 +266,8 @@ def _gm_bruteforce(points):
     [[0, 0], [10, 0], [0, 1], [9, 7], [2, 2], [3, -1]],           # even n
     [[0, 0], [1, 0], [-1, 0.1], [0.2, -0.9]],                      # optimum near a data point
     [[0, 0], [2, 0], [-2, 0.15], [100, 100]],                      # obtuse: optimum at (0, 0) + an outlier
-])
+    [[0, 0], [10, 0], [5, 1], [5, 1.2], [5, 0.55]],               # an input sits at the mean (the start
+])                                                                 # point) but is not the median
 def test_weiszfeld_matches_bruteforce_geometric_median_2d(points):
     p = np.asarray(points, float)
     bf = _gm_bruteforce(p)
