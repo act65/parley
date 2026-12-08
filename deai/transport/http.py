@@ -152,11 +152,14 @@ class HttpTransport:
 
     def send_bytes(self, peer_id: int, body: bytes) -> Future:
         fut = self._executor.submit(self._post, peer_id, body)
-        self._futures = [f for f in self._futures if not f.done()] + [fut]
+        with self._lock:
+            self._futures = [f for f in self._futures if not f.done()] + [fut]
         return fut
 
     def flush(self, timeout: float | None = None) -> bool:
-        _, not_done = wait(list(self._futures), timeout=timeout)
+        with self._lock:
+            futures = list(self._futures)
+        _, not_done = wait(futures, timeout=timeout)
         return not not_done
 
     def close(self) -> None:

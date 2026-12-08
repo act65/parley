@@ -33,6 +33,8 @@ def test_history_records_rounds_and_metrics(make_cfg):
 
 # ---- privacy in the pipeline (R7) -----------------------------------------------------------
 
+WIDE = {"name": "mlp", "depth": 2, "width": 128}  # ~640 params: enough samples for noise statistics
+
 def _client_message(cfg, node=1):
     spec = build_spec(cfg)
     ds = make_dataset(dict(cfg.data), 3)
@@ -43,8 +45,8 @@ def _client_message(cfg, node=1):
 
 def test_privacy_noise_scale_on_real_messages(make_cfg):
     sigma, C = 2.0, 1e4  # C huge: clipping inactive, so (noisy - clean) is pure noise
-    clean, _ = _client_message(make_cfg())
-    noisy, _ = _client_message(make_cfg(privacy={"enabled": True, "clip_norm": C, "noise_multiplier": sigma}))
+    clean, _ = _client_message(make_cfg(model=WIDE))
+    noisy, _ = _client_message(make_cfg(model=WIDE, privacy={"enabled": True, "clip_norm": C, "noise_multiplier": sigma}))
     noise = _flat(noisy.payload) - _flat(clean.payload)
     se = sigma * C / np.sqrt(2 * noise.size)
     assert abs(noise.std() - sigma * C) < 5 * se, f"noise std {noise.std():.1f} vs sigma*C = {sigma * C}"
@@ -57,6 +59,18 @@ def test_privacy_clips_real_update_to_C(make_cfg):
     assert np.linalg.norm(_flat(clipped.payload)) == pytest.approx(C, rel=1e-4)
     cos = _flat(clipped.payload) @ _flat(clean.payload) / (C * np.linalg.norm(_flat(clean.payload)))
     assert cos == pytest.approx(1.0, abs=1e-5)
+
+
+def test_privacy_noise_fresh_each_round_and_independent_across_nodes(make_cfg):
+    """Reusing a noise draw across rounds (or nodes) lets an observer difference it away."""
+    cfg = make_cfg(model=WIDE, privacy={"enabled": True, "clip_norm": 1e-8, "noise_multiplier": 1e8})  # ~ pure N(0,1)
+    m1, rt1 = _client_message(cfg, node=1)
+    m1b = rt1.outgoing(1)  # same state, next round
+    m2, _ = _client_message(cfg, node=2)
+    a, b, c = _flat(m1.payload), _flat(m1b.payload), _flat(m2.payload)
+    tol = 5 / np.sqrt(a.size)  # 5 standard errors of a null correlation
+    assert abs(np.corrcoef(a, b)[0, 1]) < tol, "noise repeated across rounds"
+    assert abs(np.corrcoef(a, c)[0, 1]) < tol, "noise shared across nodes"
 
 
 def test_privacy_not_applied_to_server_and_refuses_params_messages(make_cfg):
