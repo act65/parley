@@ -122,10 +122,14 @@ def gossip(sc: Scale, d: dict, graph: str, seed: int, **algo) -> dict:
 
 
 def attacked(cfg: dict, f: int, first_data_node: int) -> dict:
-    """The first f data silos are Byzantine (star: clients 1..f; gossip: nodes 0..f-1)."""
+    """The first f data silos are Byzantine (star: clients 1..f; gossip: nodes 0..f-1). Gossip
+    sends params, so its attack acts on the local update (``relative_to_anchor``: sends
+    anchor + 10 (x - anchor)), the analogue of FedAvg's attacked delta."""
     if f == 0:
         return cfg
     name, kw = ATTACK
+    if cfg["algorithm"].get("name") == "gossip":
+        kw = {**kw, "relative_to_anchor": True}
     return {**cfg, "attack": {"name": name, "byzantine": list(range(first_data_node, first_data_node + f)),
                               "kwargs": kw}}
 
