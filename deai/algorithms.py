@@ -1,94 +1,127 @@
-from deai.aggregators import Average, LatestPerWorker, WeightedAverage, Latest
-from deai.types import Message, TrainState, WorkerState
+"""Federated algorithms: what a node sends and how it merges what it receives. Pure functions of
+(state, messages, context); no I/O. Local training lives in ``trainer.py`` and the round order in
+``runtime.py``; both the simulator and the HTTP node call these same functions.
 
-class FedAlgo:
-    def __init__(self, server_agg, worker_agg):
-        self.server_agg = server_agg
-        self.worker_agg = worker_agg
-        self.filter = LatestPerWorker()
+Algorithm interface (``Algorithm`` protocol):
 
-    def init_worker_state(self, train_state: TrainState):
-        return WorkerState(train_state=train_state, extras=None)
-    
-    def init_server_state(self, train_state: TrainState):
-        return WorkerState(train_state=train_state, extras=None)
-    
-    def update_server_state(self, server_state: WorkerState, messages: list[Message]) -> WorkerState:
-        raise NotImplementedError
-    
-    def update_worker_state(self, worker_state: WorkerState, messages: list[Message]) -> WorkerState:
-        raise NotImplementedError
-    
-    def send_server_var(self, server_state: WorkerState) -> any:
-        raise NotImplementedError
-    
-    def send_worker_var(self, worker_state: WorkerState) -> any:
-        raise NotImplementedError
+    init_state(params, opt_state) -> NodeState
+    outgoing(state, ctx: RoundContext) -> (payload: pytree, kind: "params" | "delta")
+    merge(state, messages: list[Message], ctx: RoundContext) -> NodeState
 
-class FedAvg(FedAlgo):
-    def __init__(self, server_agg, worker_agg):
-        super().__init__(server_agg, worker_agg)
-        # TODO move to config to pick these. Average or WeightedAverage...
-        self.server_agg = server_agg
-        self.worker_agg = worker_agg
-        self.filter = LatestPerWorker() # Server usually filters to get latest from each worker
+``merge`` must accept 0..k messages, possibly stale (``ctx.round - m.round > 0``), from any
+subset of in-neighbours (R6). ``messages`` arrive sorted by (sender, round).
 
-    def update_server_state(self, server_state: WorkerState, messages: list[Message]):
-        """
-        Update the server state using the FedAvg algorithm.
-        """
-        messages = self.filter(messages) # Ensure latest message from each worker
-        params = self.server_agg(messages) # Average worker parameters
-        return WorkerState(train_state=TrainState(params=params, 
-                                                  opt_state=server_state.train_state.opt_state),
-                           extras=server_state.extras)
-    
-    def update_worker_state(self, worker_state: WorkerState, messages: list[Message]) -> WorkerState:
-        """
-        Update the worker state using the FedAvg algorithm.
-        """
-        return WorkerState(train_state=TrainState(params=self.worker_agg(messages),
-                                                    opt_state=worker_state.train_state.opt_state),
-                            extras=worker_state.extras)
+FedAvg (star topology). Server = data-less node; clients hold data.
+  * Client outgoing: ``params - anchor`` ("delta", default) or ``params`` ("params").
+  * Server merge: convert each message to a delta against the server's params
+    (params messages: ``p_i - server_params``), aggregate with ``aggregator(deltas, weights)``
+    (weights = senders' ``n_samples`` if ``weighted``), then treat ``-aggregate`` as a
+    pseudo-gradient for the outer optax optimiser (R5), whose state is ``state.outer_opt_state``.
+    With ``optax.sgd(1.0)`` (the default) this is exactly plain FedAvg:
+    server_params + sum_i w_i (p_i - server_params) = sum_i w_i p_i for normalised weights.
+  * Server outgoing: its params ("params").
+  * Client merge: adopt the newest "params" message (highest round; ties -> lowest sender);
+    with no message, keep its own params.
+"""
+from __future__ import annotations
 
-    def send_server_var(self, server_state: WorkerState) -> any:
-        """
-        What the server should send to the worker in FedAvg.
-        In FedAvg, the server sends the updated model parameters.
-        """
-        return server_state.train_state.params
+import dataclasses
+from typing import Mapping, Protocol, Sequence
 
-    def send_worker_var(self, worker_state: WorkerState) -> any:
-        """
-        What the worker should send to the server in FedAvg.
-        In FedAvg, workers send their model parameters.
-        """
-        return worker_state.train_state.params
-    
+import jax
+import jax.numpy as jnp
+import optax
 
-# class FedDiff(FedAvg):
-#     def __init__(self, trainer_config):
-#         super().__init__()
-#         self.trainer = build_trainer(trainer_config)
+from deai.aggregators import Aggregator, weighted_mean
+from deai.types import Message, MessageKind, NodeState, PyTree
 
-#     def init_server_state(self, train_state):
-#         opt_state = self.trainer.init(train_state.params)
-#         return WorkerState(train_state=train_state, extras=opt_state)
+__all__ = ["RoundContext", "Algorithm", "FedAvg", "tree_sub", "tree_add"]
 
-#     def update_server_state(self, server_state, messages):
-#         messages = self.filter(messages)  
-#         # make sure we only use the latest message from each worker
-#         # NOTE maybe strange behavior if we dont filter? (when paired w weighted average)
-#         grads = self.avg_agg(messages)
-#         train_state = TrainState(params=server_state.train_state.params, opt_state=server_state.extras)
-#         return self.trainer.apply_updates(train_state, grads)
 
-#     def send_worker_var(self, worker_state):
-#         if hasattr(self, '_old_params'):
-#             old_params = self._old_params
-#         else:
-#             old_params = worker_state.train_state.params
+def tree_sub(a: PyTree, b: PyTree) -> PyTree:
+    return jax.tree.map(jnp.subtract, a, b)
 
-#         diff = tree.map(lambda params, old_params: tree.map(lambda p, op: p-op, params, old_params), train_state.params, old_params)
-#         self._old_params = copy.deepcopy(train_state.params)
-#         return diff
+
+def tree_add(a: PyTree, b: PyTree) -> PyTree:
+    return jax.tree.map(jnp.add, a, b)
+
+
+@dataclasses.dataclass(frozen=True)
+class RoundContext:
+    """What a node knows about itself and its neighbourhood in a round (static, not a pytree)."""
+
+    node_id: int
+    round: int
+    has_data: bool
+    n_samples: int
+    in_neighbours: tuple[int, ...]
+    out_neighbours: tuple[int, ...]
+    mixing_weights: Mapping[int, float]
+    """Row ``node_id`` of the topology's mixing matrix over {self} + in-neighbours (gossip hook, R3).
+    Empty if the topology is not symmetric."""
+
+
+class Algorithm(Protocol):
+    def init_state(self, params: PyTree, opt_state: PyTree) -> NodeState: ...
+
+    def outgoing(self, state: NodeState, ctx: RoundContext) -> tuple[PyTree, MessageKind]: ...
+
+    def merge(self, state: NodeState, messages: Sequence[Message], ctx: RoundContext) -> NodeState: ...
+
+
+def _sgd1() -> optax.GradientTransformation:
+    return optax.sgd(1.0)
+
+
+@dataclasses.dataclass(frozen=True, eq=False)
+class FedAvg:
+    aggregator: Aggregator = weighted_mean
+    """Called as ``aggregator(deltas, weights)``; swap for a robust one (R4)."""
+    outer_optimizer: optax.GradientTransformation = dataclasses.field(default_factory=_sgd1)
+    """Applied by the server to the pseudo-gradient ``-aggregate(deltas)`` (R5)."""
+    client_message: MessageKind = "delta"
+    weighted: bool = True
+    """Weight each update by the sender's ``n_samples``."""
+
+    def __post_init__(self):
+        if self.client_message not in ("delta", "params"):
+            raise ValueError(f"client_message must be 'delta' or 'params', got {self.client_message!r}")
+
+    def init_state(self, params: PyTree, opt_state: PyTree) -> NodeState:
+        return NodeState(
+            params=params,
+            opt_state=opt_state,
+            outer_opt_state=self.outer_optimizer.init(params),
+            anchor=params,
+        )
+
+    def outgoing(self, state: NodeState, ctx: RoundContext) -> tuple[PyTree, MessageKind]:
+        if not ctx.has_data:
+            return state.params, "params"
+        if self.client_message == "delta":
+            return tree_sub(state.params, state.anchor), "delta"
+        return state.params, "params"
+
+    def merge(self, state: NodeState, messages: Sequence[Message], ctx: RoundContext) -> NodeState:
+        if ctx.has_data:
+            return self._client_merge(state, messages)
+        return self._server_merge(state, messages)
+
+    def _client_merge(self, state: NodeState, messages: Sequence[Message]) -> NodeState:
+        params_msgs = [m for m in messages if m.kind == "params"]
+        if not params_msgs:
+            return state
+        newest = max(params_msgs, key=lambda m: (m.round, -m.sender))
+        return state.replace(params=newest.payload)
+
+    def _server_merge(self, state: NodeState, messages: Sequence[Message]) -> NodeState:
+        if not messages:
+            return state
+        deltas = [
+            m.payload if m.kind == "delta" else tree_sub(m.payload, state.params) for m in messages
+        ]
+        weights = jnp.asarray([m.n_samples for m in messages], jnp.float32) if self.weighted else None
+        aggregate = self.aggregator(deltas, weights)
+        pseudo_grad = jax.tree.map(jnp.negative, aggregate)
+        updates, outer = self.outer_optimizer.update(pseudo_grad, state.outer_opt_state, state.params)
+        return state.replace(params=optax.apply_updates(state.params, updates), outer_opt_state=outer)

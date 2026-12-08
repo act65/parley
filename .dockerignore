@@ -1,6 +1,12 @@
+# Build context is the repo root (see deploy/docker/compose.yaml); keep it small.
 __pycache__/
 *.pyc
 .git
 .venv
-
-deploy/
+data/
+results/
+outputs/
+logs/
+zz_scratch/
+deploy/gcp/
+tests/

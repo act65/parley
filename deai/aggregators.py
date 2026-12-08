@@ -1,95 +1,60 @@
+"""Aggregators: pure functions ``aggregate(updates, weights) -> pytree``.
+
+Interface (every aggregator, including robust ones added later):
+
+    aggregate(updates: Sequence[PyTree], weights: jax.Array | None) -> PyTree
+
+``updates`` is a non-empty list of pytrees with identical structure (params or deltas);
+``weights`` is a 1-D array of non-negative per-update weights (e.g. sample counts), or None.
+Aggregators that ignore weights must still accept the argument. Weights need not sum to 1.
+
+Registry: ``AGGREGATORS[name]``; ``make_aggregator(name, **kwargs)`` binds keyword options.
+"""
+from __future__ import annotations
+
+import functools
+from typing import Callable, Sequence
+
+import jax
 import jax.numpy as jnp
-from jax import tree, jit
 
-from deai.comms import Message
+from deai.types import PyTree
 
-from operator import itemgetter
+Aggregator = Callable[[Sequence[PyTree], "jax.Array | None"], PyTree]
 
-class Aggregator:
-    # aggregator: function that takes a local message and a list of peer messages
-    # and returns the gradient update to be applied to the model
-    def __call__(self, messages: list[Message]):
-        if len(messages) > 0:
-            return self.aggregate(messages)
-        else:
-            raise ValueError("No messages to aggregate")
-        
-    def aggregate(self, messages: list[Message]) -> jnp.ndarray:
-        raise NotImplementedError
-        
-class Average(Aggregator):
-    def aggregate(self, messages: list[Message]):
-        vars = [m.var for m in messages]
-        return tree.map(lambda *x: jnp.mean(jnp.stack(x), axis=0), *vars)
-        
-class Latest(Aggregator):
-    def aggregate(self, messages: list[Message]):
-        latest = max(messages, key=lambda x: x.metadata['timestamp'])
-        return latest.var
-
-class WeightedAverage(Aggregator):
-    def __init__(self, weights: dict):
-        # needs to know the weights of each worker at init
-        self.weights = weights
-        self.total = sum(weights.values())
-        # TODO would be nice to jit this?
-
-    # NOTE in the unreliable network case, these weighted averages could be missing some messages
-    # thus the weights would be incorrect
+__all__ = ["Aggregator", "mean", "weighted_mean", "AGGREGATORS", "make_aggregator", "stack"]
 
 
-    def aggregate(self, messages: list[Message]):
-        # BUG silo_id != worker_id
-        weights = [self.weights[int(m.metadata['worker_id'])] for m in messages]
-
-        # Weighted average calculation
-        def weighted_mean(*arrays):
-            return sum(w * arr for w, arr in zip(weights, arrays)) / self.total
-            
-        return tree.map(weighted_mean, *[m.var for m in messages])
-    
-# class CumlativeWeightedAverage(WeightedAverage):
-#     """
-
-    
-#     """
-#     def __init__(self, decay_rate=0.9):
-#         self.decay_rate = decay_rate
-#         self.weights = dict()
-
-#     def aggregate(self, messages: list[Message]):
+def stack(updates: Sequence[PyTree]) -> PyTree:
+    """Stack a list of pytrees leafwise along a new leading axis."""
+    if len(updates) == 0:
+        raise ValueError("cannot aggregate an empty list of updates")
+    return jax.tree.map(lambda *xs: jnp.stack(xs), *updates)
 
 
-class Filter:
-    # filter: function that takes a list of messages and returns a subset of them
-    def __call__(self, messages: list[Message]) -> list[Message]:
-        assert len(messages) > 0
-        return self.filter(messages)
-    
-    def filter(self, messages: list[Message]) -> list[Message]:
-        raise NotImplementedError
-    
-class LatestPerWorker(Filter):
-    def filter(self, messages: list[Message]) -> list[Message]:
-        latest_per_worker = {}
-        for m in messages:
-            worker_id = int(m.metadata['worker_id'])
-            if worker_id not in latest_per_worker:
-                latest_per_worker[worker_id] = m
-            else:
-                if m.metadata['timestamp'] > latest_per_worker[worker_id].metadata['timestamp']:
-                    latest_per_worker[worker_id] = m
-        return list(latest_per_worker.values())
+def mean(updates: Sequence[PyTree], weights: jax.Array | None = None) -> PyTree:
+    """Unweighted mean; ``weights`` is ignored."""
+    return jax.tree.map(lambda x: jnp.mean(x, axis=0), stack(updates))
 
-# NOTE others could be timing sensitive?
-# class AsyncBuffer:
-#     """Stores updates with metadata for freshness weighting"""
-#     def __init__(self, max_staleness=5):
-#         self.updates = []
-#         self.max_staleness = max_staleness
-        
-#     def add_update(self, message: FederatedMessage):
-#         self.updates.append(message)
-#         # Implement staleness-based pruning
-#         self.updates = [m for m in self.updates 
-#                        if (current_round - m.metadata['round']) <= self.max_staleness]
+
+def weighted_mean(updates: Sequence[PyTree], weights: jax.Array | None = None) -> PyTree:
+    """sum_i w_i u_i / sum_i w_i. ``weights=None`` gives the plain mean."""
+    if weights is None:
+        return mean(updates)
+    w = jnp.asarray(weights, dtype=jnp.float32)
+    if w.shape != (len(updates),):
+        raise ValueError(f"weights shape {w.shape} != ({len(updates)},)")
+    if bool(jnp.any(w < 0)) or not float(jnp.sum(w)) > 0:
+        raise ValueError(f"weights must be non-negative with a positive sum, got {w}")
+    w = w / jnp.sum(w)
+    return jax.tree.map(lambda x: jnp.tensordot(w, x, axes=1).astype(x.dtype), stack(updates))
+
+
+AGGREGATORS: dict[str, Aggregator] = {"mean": mean, "weighted_mean": weighted_mean}
+
+
+def make_aggregator(name: str, **kwargs) -> Aggregator:
+    if name not in AGGREGATORS:
+        raise ValueError(f"unknown aggregator {name!r}; known: {sorted(AGGREGATORS)}")
+    fn = AGGREGATORS[name]
+    return functools.partial(fn, **kwargs) if kwargs else fn
