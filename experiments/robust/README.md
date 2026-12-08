@@ -56,7 +56,33 @@ the commit into the provenance where the code was copied without `.git` (as `vm-
 
 ## Results
 
-RESULTS_PLACEHOLDER
+Run 2026-12-08 on devbox (commit ea8f8ce, 399 runs, 6 workers, 689 s wall at load ~20-30).
+Full table: `results/femnist/SUMMARY.md`; figure: `results/femnist/robust_accuracy.png`.
+Numbers: final pooled accuracy, median [min, max] over seeds 0-2.
+
+![accuracy vs Byzantine clients](results/femnist/robust_accuracy.png)
+
+- No attack: plain FedAvg 0.275 [0.255, 0.276]; median / trimmed mean / geometric median 0.258,
+  centred clipping 0.265. Krum 0.085 [0.062, 0.152] and Multi-Krum 0.208: selecting one or four
+  clients' updates on non-iid writers costs a lot even without attack.
+- Plain FedAvg breaks as expected: scaling x10 at f = 2: 0.050 [0.050, 0.053]; sign flip at f = 3:
+  0.091 [0.084, 0.160]; the n_samples lie at f = 1 already gives 0.004 [0.002, 0.005] (worse than
+  chance, 1/62 = 0.016): one lying client hijacks the weighted mean.
+- Robust rules ignore the lie: under `sign_flip_lie` every robust rule gives exactly its
+  `sign_flip` numbers (weights are not used).
+- Scaling and Gaussian noise: every rule except Krum stays within ~0.03 of its no-attack accuracy
+  up to f = 3 (e.g. scaling f = 3: median 0.236, geometric median 0.250, centred clipping 0.256).
+- Sign flip is the hardest of the simple attacks here. At f = 3 the median gives 0.150 [0.090, 0.215], the
+  trimmed mean 0.137, the geometric median 0.133 and centred clipping 0.108. Only Multi-Krum holds,
+  at 0.257 [0.253, 0.279]. With tau = 0.3, about one honest delta norm, centred clipping rarely
+  clips and behaves almost like the mean (0.144 vs 0.136 at f = 2).
+- ALIE at the paper's z_max is weak at n = 10 (z <= 0.52): every rule, the mean included, stays
+  at 0.22-0.26.
+- IPM (eps 0.1) is the attack that separates the rules. It destroys Krum (0.045 at f = 3) and
+  halves Multi-Krum (0.115), because the small-norm inverted mean is the most central update.
+  The coordinate-wise rules and the mean are barely affected.
+
+Ties: differences below ~0.03 between robust rules are within the seed range (3 seeds).
 
 ## Caveats
 

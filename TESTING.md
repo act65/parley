@@ -19,6 +19,7 @@ directory on the command line if you add other top-level directories.
 |---|---|---|
 | `-m "not expensive"` | 166 passed, 7 deselected | 116-147 s |
 | `-m "not expensive" -n 4 --dist loadfile` | 166 passed | 86 s |
+| same, after R4 robust aggregation + attacks (load average ~20-30) | 272 passed | 144 s |
 | `-m "not slow and not network and not expensive"` | 152 passed | 50 s |
 | `test_femnist_fedavg.py --run-expensive` (FEMNIST cache in `$FEMNIST_DIR`) | 1 | 47 s |
 
