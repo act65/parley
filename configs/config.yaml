@@ -1,8 +1,70 @@
+# Default run config. Typed schema and field docs: deai/config.py (unknown keys are rejected).
+# Simulator:  python -c "from deai.simulate import run; ..."  (or tests); HTTP node: python -m deai.node
 defaults:
-  - model: mlp-small
-  - trainer: test
-  - worker: base
-  - data: simple
-  - comms: local
-  - dp: base
-  - algorithm: central-sync-avg.yaml
+  - data: synthetic
+  - model: mlp
+  - override hydra/job_logging: none
+  - override hydra/hydra_logging: none
+  - _self_
+
+seed: 0
+n_rounds: 10
+local_steps: 5          # optimiser steps per round on each data-holding node
+batch_size: 16
+eval_every: 1
+results_dir: results/
+
+trainer:                # local (inner) optimiser
+  name: sgd
+  learning_rate: 0.01
+  momentum: null
+
+topology:
+  name: star            # star (node 0 = data-less server) | ring | complete | random_regular
+  n_nodes: 4            # simulator only; the HTTP node uses len(node.addresses)
+  degree: 2
+  seed: 0
+
+algorithm:
+  name: fedavg
+  client_message: delta # delta | params
+  aggregator: weighted_mean
+  aggregator_kwargs: {}
+  weighted: true        # weight by senders' sample counts
+  outer_optimizer:      # sgd lr=1.0 without momentum == plain FedAvg
+    name: sgd
+    learning_rate: 1.0
+    momentum: null
+
+privacy:
+  enabled: false
+  clip_norm: 1.0        # C
+  noise_multiplier: 1.0 # sigma; noise std = sigma * C
+  delta: 1.0e-5
+
+attack:
+  name: none
+  byzantine: []
+  kwargs: {}
+
+delivery:               # simulator only: simulated asynchrony
+  max_delay: 0
+  drop_prob: 0.0
+
+node:                   # HTTP node only
+  id: 0
+  addresses: []         # ALL nodes, id order, host:port
+  bind_host: 0.0.0.0
+  round_timeout: 900.0
+  send_deadline: 900.0
+  request_timeout: 10.0
+  max_backoff: 10.0
+  flush_timeout: 120.0
+  linger: 2.0
+
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+  job:
+    chdir: false

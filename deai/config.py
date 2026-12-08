@@ -30,7 +30,7 @@ __all__ = [
 class OptimizerConfig:
     name: str = "sgd"
     """sgd | adam"""
-    learning_rate: float = 0.05
+    learning_rate: float = 0.01
     momentum: float | None = None
     """sgd only; None = plain SGD."""
 
@@ -93,7 +93,9 @@ class NodeConfig:
     request_timeout: float = 10.0
     """Seconds per HTTP request."""
     max_backoff: float = 10.0
-    linger: float = 5.0
+    flush_timeout: float = 120.0
+    """Seconds to wait, after the last round, for outstanding sends."""
+    linger: float = 2.0
     """Seconds to keep serving after the last round (lets slow peers finish sending)."""
 
 

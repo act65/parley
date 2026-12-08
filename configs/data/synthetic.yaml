@@ -1,0 +1,15 @@
+# Heterogeneous synthetic regression (deai.data.synthetic.FeSimple). No download needed.
+# n_silos is set from the topology (number of data-holding nodes).
+name: fesimple
+n_components: 3
+dims: 4
+alpha: 0.05
+min_size: 100
+max_size: 500
+test_fraction: 0.25
+component_scale: 2.0
+std_range: [0.5, 1.0]
+label_shift: 0.1
+target: sine          # linear (legacy) is extrapolated by one silo alone; sine is not
+noise_std: 0.0
+seed: 0

@@ -1,3 +1,6 @@
+# IID linear regression (deai.data.synthetic.Simple).
 name: simple
-silo_id: 0
-n_silos: 2
+n_train: 200
+n_test: 50
+dims: 4
+seed: 0
