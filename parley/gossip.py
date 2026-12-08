@@ -85,6 +85,14 @@ Clipping radius ``tau_i`` (``algorithm.aggregator_kwargs``):
   delta_max). Recomputed every merge from the messages that arrived; ``tau`` is ignored.
   It is a weighted RMS distance to the closest ``1 - delta`` of the neighbourhood, so with
   ``delta = 0`` the farthest neighbour is still clipped unless all are equidistant.
+  Self counts towards the budget. Checked against the arXiv PDF (2202.01545v2, App. D.5) on
+  2026-12-08: Eq. 10's radius matches exactly; the extracted text sorts "for all j in N_i" and the
+  paper defines N_i without self (N-bar_i := N_i + {i}), but whether D.5 carries the bar is not
+  recoverable from the text. Excluding self would let ALL neighbours, Byzantine ones included, fit
+  the budget whenever W_ii >= delta, removing the protection the rule exists for (see
+  ``test_adaptive_tau_self_weight_must_count``), so we include it. The paper also writes S_i as an
+  argmin of ``sum_{j in S} |x_i - x_j|^2`` under the budget; read literally that is the empty set,
+  so we follow its prose, "the workers that have the smallest distances" (a sorted prefix).
 """
 from __future__ import annotations
 

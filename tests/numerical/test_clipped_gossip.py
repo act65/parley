@@ -204,6 +204,17 @@ def test_adaptive_tau_hand_example():
     assert adaptive_tau(0.2, [0.2, 0.3, 0.3], [10.0, 2.0, 1.0], 0.0) == pytest.approx(np.sqrt(0.3 + 1.2 + 20.0))
 
 
+def test_adaptive_tau_self_weight_must_count():
+    """Why W_ii is in the budget (gossip.py docstring). A node with W_ii = 0.4, two honest neighbours
+    (0.25 each, d = 1) and one Byzantine neighbour (0.1, d = 1e6); delta = delta_max = 0.1.
+    Counting self: budget 0.9 holds self + both honest (0.9) -> tau = sqrt(0.5), the Byzantine is
+    clipped. Not counting self (the literal 'j in N_i' reading): all neighbours weigh 0.6 <= 0.9, the
+    Byzantine joins S and tau ~ 3e5 -- no protection."""
+    w, d = [0.25, 0.25, 0.1], [1.0, 1.0, 1e6]
+    assert adaptive_tau(0.4, w, d, 0.1) == pytest.approx(np.sqrt(0.5))
+    assert adaptive_tau(0.0, w, d, 0.1) > 1e5, "control: without self in the budget the attacker is admitted"
+
+
 @pytest.mark.parametrize("seed", range(5))
 @pytest.mark.parametrize("delta", [0.0, 0.1, 0.3])
 def test_adaptive_tau_matches_threshold_oracle(seed, delta):
