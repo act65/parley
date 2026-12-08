@@ -60,7 +60,7 @@ def panel_federate(ax, runs):
     K = runs["fedavg"][seeds_of(runs)[0]]["config"]["local_steps"]
     ax.set(xlabel=f"round ({K} local steps per client; centralised: same total steps)",
            ylabel="pooled held-out accuracy", title="1  Why federate", ylim=(0, None))
-    ax.legend(loc="lower right")
+    ax.legend(loc="upper left")
 
 
 def panel_no_server(ax, runs):
@@ -73,8 +73,8 @@ def panel_no_server(ax, runs):
     ax.set_xscale("log")
     ax.set(xlabel="total bytes sent by all nodes (msgpack payload)", ylabel="pooled held-out accuracy",
            title="2  No server: gossip", ylim=(0, None))
+    ax.legend(loc="upper left")
     ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(_bytes))
-    ax.legend(loc="lower right")
 
 
 def _bytes(v, _):
@@ -103,7 +103,11 @@ def panel_robust(ax, runs):
             if a["name"] != "none":
                 atk = a
     n = runs["fedavg"][seeds_of(runs)[0]]["n_data_nodes"]
-    what = f"{atk['name']} x{atk['kwargs'].get('factor', '')}" if atk else "attack"
+    what = "attack"
+    if atk and atk["name"] == "sign_flip":
+        what = f"sign flip x{atk['kwargs'].get('scale', 1):g} (sends -{atk['kwargs'].get('scale', 1):g} x update)"
+    elif atk:
+        what = f"{atk['name']} {atk['kwargs']}"
     ax.set(xlabel=f"Byzantine nodes (of {n}), attack: {what}", ylabel="final accuracy (honest nodes)",
            title="3  Robustness", ylim=(0, None), xticks=fs)
     if "byz_clipped_f0" not in runs:

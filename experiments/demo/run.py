@@ -5,8 +5,9 @@
                          same total gradient steps)
     2. no server         accuracy vs cumulative bytes sent: star FedAvg vs gossip on ring,
                          random-regular and complete graphs
-    3. robustness        final accuracy vs number of Byzantine nodes f under the ``scaling`` attack
-                         (x10 = x n): FedAvg mean, FedAvg trimmed mean, plain gossip, ClippedGossip
+    3. robustness        final accuracy vs number of Byzantine nodes f under the ``sign_flip`` attack
+                         (sends -10 x its update): FedAvg mean, FedAvg trimmed mean, plain gossip,
+                         ClippedGossip
     4. infrequent comms  final accuracy vs local steps per round K at a fixed budget of local steps
                          per client: FedAvg, DiLoCo (outer Nesterov), FedAdam, each with its outer
                          learning rate tuned over a 5-point grid on a separate tuning seed
@@ -80,7 +81,7 @@ GRID = {
     "diloco": (0.1, 0.3, 0.7, 1.5, 3.0),
     "fedadam": (0.003, 0.01, 0.03, 0.1, 0.3),
 }
-ATTACK = ("scaling", {"factor": 10.0})   # x n: see README for why scaling and not sign flip
+ATTACK = ("sign_flip", {"scale": 10.0})  # sends -10 x its update; README: why not scaling or scale 1
 TRIM = 3                                  # trimmed mean drops 3 per side = the largest f in "full"
 
 
@@ -124,7 +125,7 @@ def gossip(sc: Scale, d: dict, graph: str, seed: int, **algo) -> dict:
 def attacked(cfg: dict, f: int, first_data_node: int) -> dict:
     """The first f data silos are Byzantine (star: clients 1..f; gossip: nodes 0..f-1). Gossip
     sends params, so its attack acts on the local update (``relative_to_anchor``: sends
-    anchor + 10 (x - anchor)), the analogue of FedAvg's attacked delta."""
+    anchor - 10 (x - anchor)), the analogue of FedAvg's attacked delta."""
     if f == 0:
         return cfg
     name, kw = ATTACK
@@ -388,8 +389,16 @@ def run_job(job: Job, out_dir: str) -> str:
 # --------------------------------------------------------------------------- driver
 
 
-def _worker_init() -> None:
+def _worker_init(counter, pin: bool) -> None:
+    """Pin each worker to its own core (Linux): XLA's CPU backend starts thread pools sized to
+    the machine whatever the flags say, so unpinned workers oversubscribe the cores."""
     os.environ.setdefault("JAX_PLATFORMS", "cpu")
+    if pin and hasattr(os, "sched_setaffinity"):
+        cores = sorted(os.sched_getaffinity(0))
+        with counter.get_lock():
+            i = counter.value
+            counter.value += 1
+        os.sched_setaffinity(0, {cores[i % len(cores)]})
 
 
 def main(argv=None) -> None:
@@ -445,7 +454,10 @@ def main(argv=None) -> None:
     submitted: set[tuple[str, int]] = set()
     n_done = 0
     ctx = mp.get_context("spawn")
-    with cf.ProcessPoolExecutor(args.workers, mp_context=ctx, initializer=_worker_init) as ex:
+    pin = args.workers <= len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else False
+    counter = ctx.Value("i", 0)
+    with cf.ProcessPoolExecutor(args.workers, mp_context=ctx, initializer=_worker_init,
+                                initargs=(counter, pin)) as ex:
         running: dict[cf.Future, Job] = {}
 
         def submit_ready() -> list[str]:

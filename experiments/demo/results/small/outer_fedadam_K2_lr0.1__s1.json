@@ -1,0 +1,236 @@
+{
+ "arm": "outer_fedadam_K2_lr0.1",
+ "seed": 1,
+ "panels": [
+  4
+ ],
+ "meta": {
+  "family": "fedadam",
+  "K": 2,
+  "lr": 0.1,
+  "phase": "eval"
+ },
+ "central": false,
+ "rows": [
+  {
+   "round": 10,
+   "steps_per_client": 20,
+   "acc_mean": 0.06732168835974156,
+   "acc_min": 0.06732168835974156,
+   "acc_max": 0.06732168835974156,
+   "loss_mean": 3.6652599887209343,
+   "finite": true,
+   "messages_sent_cum": 200,
+   "bytes_sent_cum": 20072800,
+   "messages_delivered_round": 20
+  },
+  {
+   "round": 20,
+   "steps_per_client": 40,
+   "acc_mean": 0.23071324851315095,
+   "acc_min": 0.23071324851315095,
+   "acc_max": 0.23071324851315095,
+   "loss_mean": 3.4886876700399916,
+   "finite": true,
+   "messages_sent_cum": 400,
+   "bytes_sent_cum": 40145600,
+   "messages_delivered_round": 20
+  },
+  {
+   "round": 30,
+   "steps_per_client": 60,
+   "acc_mean": 0.3842794778045088,
+   "acc_min": 0.3842794778045088,
+   "acc_max": 0.3842794778045088,
+   "loss_mean": 2.636364591520773,
+   "finite": true,
+   "messages_sent_cum": 600,
+   "bytes_sent_cum": 60218400,
+   "messages_delivered_round": 20
+  },
+  {
+   "round": 40,
+   "steps_per_client": 80,
+   "acc_mean": 0.42139738108393404,
+   "acc_min": 0.42139738108393404,
+   "acc_max": 0.42139738108393404,
+   "loss_mean": 2.2962208352928775,
+   "finite": true,
+   "messages_sent_cum": 800,
+   "bytes_sent_cum": 80291200,
+   "messages_delivered_round": 20
+  }
+ ],
+ "message_bytes": 100364,
+ "n_params": 25030,
+ "n_data_nodes": 10,
+ "honest_nodes": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "n_train": [
+  1183,
+  960,
+  946,
+  1135,
+  1471,
+  1110,
+  1355,
+  938,
+  1153,
+  741
+ ],
+ "n_pooled_test": 2748,
+ "train_loss": [
+  4.0992778778076175,
+  3.8899142742156982,
+  3.885616731643677,
+  3.911096453666687,
+  3.786921834945679,
+  4.003177762031555,
+  3.6748006343841553,
+  3.69402871131897,
+  3.740141487121582,
+  3.6993627548217773,
+  3.6883174657821653,
+  3.6408328771591187,
+  3.6600516557693483,
+  3.671938252449036,
+  3.7201926708221436,
+  3.7110595703125,
+  3.56263952255249,
+  3.611667513847351,
+  3.57956485748291,
+  3.5457810878753664,
+  3.482955813407898,
+  3.4326020956039427,
+  3.4143442153930663,
+  3.337091398239136,
+  3.212636685371399,
+  3.070002794265747,
+  3.155083179473877,
+  2.994455337524414,
+  2.70613579750061,
+  2.7180279016494753,
+  2.629880452156067,
+  2.763647174835205,
+  2.533300757408142,
+  2.533594572544098,
+  2.6530497312545775,
+  2.4406028747558595,
+  2.228710436820984,
+  2.4125834941864013,
+  2.343174636363983,
+  2.1749757885932923
+ ],
+ "wall_s": 23.2,
+ "cpu_s": 21.5,
+ "config": {
+  "seed": 1,
+  "n_rounds": 40,
+  "local_steps": 2,
+  "batch_size": 32,
+  "eval_every": 10,
+  "results_dir": "results/",
+  "data": {
+   "name": "femnist",
+   "max_writers": 60,
+   "seed": 0,
+   "test_fraction": 0.2,
+   "min_samples_per_writer": 10
+  },
+  "model": {
+   "name": "cnn",
+   "depth": 2,
+   "width": 8
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.05,
+   "momentum": null,
+   "nesterov": false,
+   "weight_decay": 0.0,
+   "b1": null,
+   "b2": null,
+   "eps": null
+  },
+  "topology": {
+   "name": "star",
+   "n_nodes": 11,
+   "degree": 2,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "fedavg",
+   "gossip_rule": "mix",
+   "client_message": "delta",
+   "aggregator": "weighted_mean",
+   "aggregator_kwargs": {},
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "fedadam",
+    "learning_rate": 0.1,
+    "momentum": null,
+    "nesterov": false,
+    "weight_decay": 0.0,
+    "b1": null,
+    "b2": null,
+    "eps": null
+   },
+   "staleness": {
+    "name": "constant",
+    "a": 0.5,
+    "b": 4
+   },
+   "inner_state": "keep"
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "none",
+   "byzantine": [],
+   "kwargs": {}
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 0.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T21:16:06+00:00",
+  "commit": "4bd954530d541c85083cef2c271046a9c7c718fb",
+  "commit_short": "4bd9545",
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.12.3",
+  "jax": "0.12.1",
+  "flax": "0.12.12",
+  "host": "bigbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "cpu",
+  "commit_source": "env:PARLEY_GIT_COMMIT"
+ }
+}

@@ -1,0 +1,207 @@
+{
+ "arm": "gossip_rr",
+ "seed": 0,
+ "panels": [
+  2
+ ],
+ "meta": {},
+ "central": false,
+ "rows": [
+  {
+   "round": 4,
+   "steps_per_client": 20,
+   "acc_mean": 0.04825327489606417,
+   "acc_min": 0.03784570552875034,
+   "acc_max": 0.06004366777522769,
+   "loss_mean": 3.705075577044591,
+   "finite": true,
+   "messages_sent_cum": 160,
+   "bytes_sent_cum": 16058240,
+   "messages_delivered_round": 40
+  },
+  {
+   "round": 8,
+   "steps_per_client": 40,
+   "acc_mean": 0.059461426239845704,
+   "acc_min": 0.043668122249052164,
+   "acc_max": 0.07350800515002039,
+   "loss_mean": 3.686067922007742,
+   "finite": true,
+   "messages_sent_cum": 320,
+   "bytes_sent_cum": 32116480,
+   "messages_delivered_round": 40
+  },
+  {
+   "round": 12,
+   "steps_per_client": 60,
+   "acc_mean": 0.072088791884406,
+   "acc_min": 0.05422125220992853,
+   "acc_max": 0.10080058113543054,
+   "loss_mean": 3.6743672126245293,
+   "finite": true,
+   "messages_sent_cum": 480,
+   "bytes_sent_cum": 48174720,
+   "messages_delivered_round": 40
+  },
+  {
+   "round": 16,
+   "steps_per_client": 80,
+   "acc_mean": 0.08107714685984227,
+   "acc_min": 0.06695778776377743,
+   "acc_max": 0.09497816536407457,
+   "loss_mean": 3.658266583523202,
+   "finite": true,
+   "messages_sent_cum": 640,
+   "bytes_sent_cum": 64232960,
+   "messages_delivered_round": 40
+  }
+ ],
+ "message_bytes": 100364,
+ "n_params": 25030,
+ "n_data_nodes": 10,
+ "honest_nodes": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9
+ ],
+ "n_train": [
+  1183,
+  960,
+  946,
+  1135,
+  1471,
+  1110,
+  1355,
+  938,
+  1153,
+  741
+ ],
+ "n_pooled_test": 2748,
+ "train_loss": [
+  4.117596530914307,
+  3.8676474332809447,
+  3.7339255809783936,
+  3.7391888380050657,
+  3.7315502166748047,
+  3.7164962768554686,
+  3.7103646278381346,
+  3.7123660326004027,
+  3.7001251459121702,
+  3.69513738155365,
+  3.6821667909622193,
+  3.6811416149139404,
+  3.6851433753967284,
+  3.667178988456726,
+  3.646658730506897,
+  3.670183849334717
+ ],
+ "wall_s": 29.3,
+ "cpu_s": 32.6,
+ "config": {
+  "seed": 0,
+  "n_rounds": 16,
+  "local_steps": 5,
+  "batch_size": 32,
+  "eval_every": 4,
+  "results_dir": "results/",
+  "data": {
+   "name": "femnist",
+   "max_writers": 60,
+   "seed": 0,
+   "test_fraction": 0.2,
+   "min_samples_per_writer": 10
+  },
+  "model": {
+   "name": "cnn",
+   "depth": 2,
+   "width": 8
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.05,
+   "momentum": null,
+   "nesterov": false,
+   "weight_decay": 0.0,
+   "b1": null,
+   "b2": null,
+   "eps": null
+  },
+  "topology": {
+   "name": "random_regular",
+   "n_nodes": 10,
+   "degree": 4,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "gossip",
+   "gossip_rule": "mix",
+   "client_message": "delta",
+   "aggregator": "weighted_mean",
+   "aggregator_kwargs": {},
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "sgd",
+    "learning_rate": 1.0,
+    "momentum": null,
+    "nesterov": false,
+    "weight_decay": 0.0,
+    "b1": null,
+    "b2": null,
+    "eps": null
+   },
+   "staleness": {
+    "name": "constant",
+    "a": 0.5,
+    "b": 4
+   },
+   "inner_state": "keep"
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "none",
+   "byzantine": [],
+   "kwargs": {}
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 0.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T21:13:48+00:00",
+  "commit": "4bd954530d541c85083cef2c271046a9c7c718fb",
+  "commit_short": "4bd9545",
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.12.3",
+  "jax": "0.12.1",
+  "flax": "0.12.12",
+  "host": "bigbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "cpu",
+  "commit_source": "env:PARLEY_GIT_COMMIT"
+ }
+}
