@@ -42,6 +42,26 @@ overridden on the command line, e.g. `privacy.enabled=true`, `local_steps=10`, `
 FEMNIST: `python scripts/get_femnist.py` (see `parley/data/README.md`), then `data=femnist model=cnn`.
 For docker, the repo's `data/` directory is mounted read-only; set `DATA=femnist MODEL=cnn`.
 
+## Byzantine robustness (aggregators and attacks)
+
+Robust server-side aggregation for star FedAvg, and attacks to test it against, all set from config:
+
+```bash
+# 10 clients, clients 1-3 send sign-flipped updates; the server takes the coordinate-wise median
+uv run python -m parley.simulate topology.n_nodes=11 algorithm.aggregator=median \
+    attack.name=sign_flip 'attack.byzantine=[1,2,3]'
+```
+
+Aggregators (`algorithm.aggregator`, options in `algorithm.aggregator_kwargs`): `weighted_mean`
+(default, plain FedAvg), `mean`, `median`, `trimmed_mean` (`trim`), `krum` (`f`, `m` for Multi-Krum),
+`geometric_median` (smoothed Weiszfeld), `centered_clipping` (`tau`, `n_iter`; keeps the previous
+aggregate as its centre). Attacks (`attack.name`, `attack.kwargs`): `sign_flip`, `scaling`,
+`gaussian`, `alie`, `ipm`; any of them can also lie about the sample count with
+`attack.kwargs.report_n_samples=1e6`, which hijacks `weighted_mean`. Robust aggregators ignore
+the reported counts. `alie` and `ipm` see the honest updates of the round, so they run in the
+simulator only. Details and breakdown points: `parley/aggregators.py`, `parley/attacks.py`;
+experiment and figure: `experiments/robust/`.
+
 ## Layout
 
 See `CLAUDE.md` for the architecture, the public interfaces and the list of fixed defects of the

@@ -210,7 +210,7 @@ def geometric_median(
     weights: jax.Array | None = None,
     *,
     nu: float = 1e-6,
-    max_iter: int = 100,
+    max_iter: int = 500,
     tol: float = 1e-6,
 ) -> PyTree:
     """Geometric median argmin_v sum_i |v - u_i| (global L2) by smoothed Weiszfeld, as in RFA

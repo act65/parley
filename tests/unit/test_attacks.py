@@ -66,6 +66,13 @@ def test_gaussian_replaces_payload_with_iid_noise_of_stated_std():
     assert abs(np.corrcoef(a, b)[0, 1]) < 5 / np.sqrt(n), "different keys must give fresh noise"
 
 
+def test_gaussian_draws_each_leaf_independently():
+    """Reusing one key per leaf would send identical noise in leaves of the same shape."""
+    u = {"a": jnp.zeros((50,)), "b": jnp.zeros((50,))}
+    out = make_attack("gaussian")(KEY, u, _ctx())
+    assert abs(np.corrcoef(np.asarray(out["a"]), np.asarray(out["b"]))[0, 1]) < 0.7
+
+
 def test_gaussian_additive_adds_the_same_noise():
     atk_add, atk_rep = make_attack("gaussian", std=0.3, additive=True), make_attack("gaussian", std=0.3)
     u = _tree(np.random.default_rng(3), shift=1.0)
