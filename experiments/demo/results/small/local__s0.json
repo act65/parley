@@ -1,0 +1,207 @@
+{
+ "arm": "local",
+ "seed": 0,
+ "panels": [
+  1
+ ],
+ "meta": {},
+ "central": false,
+ "rows": [
+  {
+   "round": 4,
+   "steps_per_client": 20,
+   "acc_mean": 0.04501455587157342,
+   "acc_min": 0.012008733722060008,
+   "acc_max": 0.06149927258838559,
+   "loss_mean": 3.8586055325628883,
+   "finite": true,
+   "messages_sent_cum": 80,
+   "bytes_sent_cum": 8029120,
+   "messages_delivered_round": 0
+  },
+  {
+   "round": 8,
+   "steps_per_client": 40,
+   "acc_mean": 0.0605895193732917,
+   "acc_min": 0.03602620102248251,
+   "acc_max": 0.09788937393841611,
+   "loss_mean": 3.7756239764728576,
+   "finite": true,
+   "messages_sent_cum": 160,
+   "bytes_sent_cum": 16058240,
+   "messages_delivered_round": 0
+  },
+  {
+   "round": 12,
+   "steps_per_client": 60,
+   "acc_mean": 0.06885007237730847,
+   "acc_min": 0.034934497914199746,
+   "acc_max": 0.10880640407229789,
+   "loss_mean": 3.7208425834883423,
+   "finite": true,
+   "messages_sent_cum": 240,
+   "bytes_sent_cum": 24087360,
+   "messages_delivered_round": 0
+  },
+  {
+   "round": 16,
+   "steps_per_client": 80,
+   "acc_mean": 0.09137554582929594,
+   "acc_min": 0.049126637852825276,
+   "acc_max": 0.15465793202277353,
+   "loss_mean": 3.6868643856117997,
+   "finite": true,
+   "messages_sent_cum": 320,
+   "bytes_sent_cum": 32116480,
+   "messages_delivered_round": 0
+  }
+ ],
+ "message_bytes": 100364,
+ "n_params": 25030,
+ "n_data_nodes": 10,
+ "honest_nodes": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9
+ ],
+ "n_train": [
+  1183,
+  960,
+  946,
+  1135,
+  1471,
+  1110,
+  1355,
+  938,
+  1153,
+  741
+ ],
+ "n_pooled_test": 2748,
+ "train_loss": [
+  4.0648624181747435,
+  3.909968709945679,
+  3.823015308380127,
+  3.819430947303772,
+  3.7848018407821655,
+  3.750426244735718,
+  3.706826591491699,
+  3.720703101158142,
+  3.692131686210632,
+  3.6839035749435425,
+  3.666075658798218,
+  3.6636406421661376,
+  3.6561267137527467,
+  3.648440790176392,
+  3.600972604751587,
+  3.6239874601364135
+ ],
+ "wall_s": 21.7,
+ "cpu_s": 21.7,
+ "config": {
+  "seed": 0,
+  "n_rounds": 16,
+  "local_steps": 5,
+  "batch_size": 32,
+  "eval_every": 4,
+  "results_dir": "results/",
+  "data": {
+   "name": "femnist",
+   "max_writers": 60,
+   "seed": 0,
+   "test_fraction": 0.2,
+   "min_samples_per_writer": 10
+  },
+  "model": {
+   "name": "cnn",
+   "depth": 2,
+   "width": 8
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.1,
+   "momentum": null,
+   "nesterov": false,
+   "weight_decay": 0.0,
+   "b1": null,
+   "b2": null,
+   "eps": null
+  },
+  "topology": {
+   "name": "ring",
+   "n_nodes": 10,
+   "degree": 2,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "gossip",
+   "gossip_rule": "mix",
+   "client_message": "delta",
+   "aggregator": "weighted_mean",
+   "aggregator_kwargs": {},
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "sgd",
+    "learning_rate": 1.0,
+    "momentum": null,
+    "nesterov": false,
+    "weight_decay": 0.0,
+    "b1": null,
+    "b2": null,
+    "eps": null
+   },
+   "staleness": {
+    "name": "constant",
+    "a": 0.5,
+    "b": 4
+   },
+   "inner_state": "keep"
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "none",
+   "byzantine": [],
+   "kwargs": {}
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 1.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T21:35:56+00:00",
+  "commit": "9973264e508bb780c47b7069f8c48ced36a33f27",
+  "commit_short": "9973264",
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.12.3",
+  "jax": "0.12.1",
+  "flax": "0.12.12",
+  "host": "bigbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "cpu",
+  "commit_source": "env:PARLEY_GIT_COMMIT"
+ }
+}

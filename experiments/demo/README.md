@@ -8,8 +8,8 @@ experiments in `experiments/{gossip,robust,outer}` were all under-trained).
 
 ![headline figure](results/full/headline.png)
 
-STATUS: pipeline built and validated at `--scale small`; the `--scale full` run is pending
-(ClippedGossip, panel 3, is being added to the library on another branch).
+STATUS: pipeline built and validated at `--scale small` (with ClippedGossip, merged from `main`
+at f79c2db); `--scale full` results below.
 
 ## Commands
 
@@ -38,8 +38,12 @@ the same command once it exists and only the missing runs execute.
   >= 10 samples each, split 80/20 per writer, grouped into n = 10 silos of near-equal writer
   count. Metric: accuracy on the **pooled held-out split of all writers** (the same set for every
   arm, Byzantine silos' writers included).
-- Model: CNN, 2 x (3x3 conv, ReLU, 2x2 max-pool) + dense head. Inner optimiser: plain SGD, batch
-  32, one learning rate for every arm (not tuned per arm; see caveats).
+- Model: CNN, 2 x (3x3 conv, ReLU, 2x2 max-pool) + dense head, width 8 (25k parameters, 100 kB
+  per message). Inner optimiser: plain SGD, lr 0.1, batch 32, the same for every arm (see Pilot).
+- Panels 1-3: K = 10 local steps per round, R = 300 rounds (3000 local steps per client).
+- Scale `full`: 200 writers in 10 silos, 3 seeds (0, 1, 2). Scale `small`: 60 writers, width 8,
+  K = 5, R = 16, f in {0, 2}, K in {2, 20}, 2 lrs per grid: a smoke test of every code path, its
+  numbers mean nothing.
 - Seeds: every arm runs the same seeds; a seed sets the initial parameters (shared by all
   nodes), each node's batch order and the random-regular graph. Panel 4's tuning uses a
   separate seed (100) that never enters the reported numbers.
@@ -123,6 +127,21 @@ values with room on both sides. `SUMMARY.md` flags any chosen lr that is at a gr
 
 Falsified if: at the largest K the outer optimisers tie or lose to FedAvg on the paired
 per-seed differences.
+
+## Pilot (2026-12-08, bigbox, `results/pilot-lr0.05/`, `results/pilot-lr0.1/`)
+
+Before the full run: FedAvg, local-only, centralised and complete-graph gossip at 200 writers,
+CNN width 16, K = 10, R = 300, seed 0, inner lr 0.05 and 0.1 (`run.py --scale full --tag
+pilot-lr<lr> --seeds 0 --lr <lr> --only fedavg central local gossip_complete`, commit 4bd9545).
+Final accuracy, lr 0.05 / 0.1: FedAvg 0.788 / 0.811, gossip complete 0.787 / 0.811, centralised
+0.803 / 0.805 (peaks ~0.82 earlier), local mean 0.683 / 0.691. lr 0.1 was better or equal for
+all four arms, not just FedAvg, and its curves were flatter at round 300 (FedAvg +0.009 over the
+last 60 rounds), so every arm uses 0.1. This is the only inner-lr choice made, on one seed.
+
+Cost: with 22 runs sharing the 22-vCPU VM (11 physical cores), one SGD step of batch 32 took
+68 ms at width 16 and 18 ms at width 8 (`taskset`-pinned micro-benchmark), i.e. ~34 min vs ~9
+min per 30k-step run. The user's budget for the full run was about 1.5-2 h of the VM, so the
+full run uses width 8 and 3 seeds instead of width 16 and 5 (133 runs).
 
 ## Controls
 
