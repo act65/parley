@@ -101,10 +101,12 @@ def build_algorithm(cfg: RunConfig) -> Algorithm:
 
 def _build_gossip(cfg: RunConfig) -> Algorithm:
     """Gossip (``gossip.py``): every node holds data and mixes params with MH weights. Ignores
-    ``algorithm.client_message`` / aggregator (always sends params). A non-default
+    ``algorithm.client_message`` / aggregator (always sends params). ``algorithm.gossip_rule``:
+    ``mix`` (D-PSGD) | ``clipped`` (ClippedGossip; ``algorithm.aggregator_kwargs`` = tau, tau_rule,
+    delta). A non-default
     ``algorithm.outer_optimizer`` is applied per node after mixing, via ``outer.NodeOuterStep``
     (pseudo-gradient = anchor - mixed params; decentralised outer momentum)."""
-    from parley.gossip import Gossip
+    from parley.gossip import ClippedGossip, Gossip
     from parley.outer import NodeOuterStep
 
     if cfg.topology.name == "star":
@@ -114,10 +116,17 @@ def _build_gossip(cfg: RunConfig) -> Algorithm:
         )
     if cfg.privacy.enabled:
         raise ValueError("privacy.enabled needs delta messages; gossip sends params (see parley/gossip.py)")
-    o = cfg.algorithm.outer_optimizer
+    a = cfg.algorithm
+    if a.gossip_rule == "mix":
+        base = Gossip()
+    elif a.gossip_rule == "clipped":  # ClippedGossip: tau, tau_rule, delta from aggregator_kwargs
+        base = ClippedGossip(**a.aggregator_kwargs)
+    else:
+        raise ValueError(f"algorithm.gossip_rule must be mix or clipped, got {a.gossip_rule!r}")
+    o = a.outer_optimizer
     if o.name == "sgd" and o.learning_rate == 1.0 and not o.momentum:
-        return Gossip()  # outer sgd(1.0) is the identity on the mixed params
-    return NodeOuterStep(Gossip(), optimizer_from_config(o))
+        return base  # outer sgd(1.0) is the identity on the mixed params
+    return NodeOuterStep(base, optimizer_from_config(o))
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -229,7 +238,8 @@ class NodeRuntime:
         if self.byzantine:
             key = jax.random.fold_in(node_key(cfg.seed, self.node_id, STREAM_ATTACK), r)
             ctx = AttackContext(self.node_id, r, kind, self.n_samples, self.out_neighbours,
-                                honest=honest, n_byzantine=len(cfg.attack.byzantine))
+                                honest=honest, n_byzantine=len(cfg.attack.byzantine),
+                                anchor=self.state.anchor)
             payload = spec.attack(key, payload, ctx)
             n_samples = reported_n_samples(spec.attack, ctx)  # an attack may lie about its weight
         return Message(payload=payload, sender=self.node_id, round=r, n_samples=n_samples, kind=kind)
