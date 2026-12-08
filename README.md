@@ -11,7 +11,7 @@ comes later.
 
 ```bash
 uv sync --extra dev                       # Python 3.11+, locked deps (uv.lock)
-uv run pytest -q -m "not expensive"       # ~2.5 min on a loaded 8-core VM; see TESTING.md
+uv run pytest -q -m "not expensive"       # ~2 min on a loaded 8-core VM; see TESTING.md
 ```
 
 ## Run
