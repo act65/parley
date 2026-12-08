@@ -68,9 +68,12 @@ class Scale:
 SCALES = {
     # smoke test: same pipeline, every panel, tiny budget; numbers are not meaningful
     "small": Scale(writers=60, n_nodes=10, width=8, local_steps=5, rounds=16, n_evals=4,
-                   seeds=(0, 1, 2), byzantine=(0, 2), outer_ks=(2, 20), grid=(1, 3)),
-    "full": Scale(writers=200, n_nodes=10, width=16, local_steps=10, rounds=300, n_evals=30,
-                  seeds=(0, 1, 2, 3, 4), byzantine=(0, 1, 2, 3), outer_ks=(1, 10, 50)),
+                   seeds=(0, 1, 2), byzantine=(0, 2), outer_ks=(2, 20), grid=(1, 3), lr=0.1),
+    # the published figure. Budget (2026-12-08): ~1.25 h on a 22-vCPU VM, hence width 8 (3.8x
+    # cheaper per step than width 16 when 22 runs share the machine) and 3 seeds; inner lr 0.1 and
+    # R = 300 from the pilot in results/pilot-lr*/ (README, "Pilot")
+    "full": Scale(writers=200, n_nodes=10, width=8, local_steps=10, rounds=300, n_evals=30,
+                  seeds=(0, 1, 2), byzantine=(0, 1, 2, 3), outer_ks=(1, 10, 50), lr=0.1),
 }
 
 # Panel 4: one knob per arm (the outer learning rate), 5 values each. Centres from
