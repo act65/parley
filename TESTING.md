@@ -19,10 +19,13 @@ directory on the command line if you add other top-level directories.
 |---|---|---|
 | `-m "not expensive"` | 166 passed, 7 deselected | 116-147 s |
 | `-m "not expensive" -n 4 --dist loadfile` | 166 passed | 86 s |
+| same, with gossip (+41 tests), 2026-12-08, load average 13-19 | 207 passed | 119 s |
 | `-m "not slow and not network and not expensive"` | 152 passed | 50 s |
 | `test_femnist_fedavg.py --run-expensive` (FEMNIST cache in `$FEMNIST_DIR`) | 1 | 47 s |
 
-The slowest tests are the real multi-process runs (`tests/integration/test_nodes.py`, 20-27 s each:
+At load average ~50 on devbox, `test_nodes.py::test_dead_peer_does_not_hang_the_run` failed once
+(clients did not reach the server within its 8 s round timeout: `missing == [1, 2, 3]`); it passed
+on rerun at load ~15. It is timing-sensitive by design. The slowest tests are the real multi-process runs (`tests/integration/test_nodes.py`, 20-27 s each:
 four Python processes importing JAX) and the container-entrypoint run (17 s). Expect them to be
 faster on an idle machine. The docker compose test skips where docker is missing (it was never
 run by the author: devbox has no docker).
