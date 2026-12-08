@@ -1,0 +1,140 @@
+{
+ "arm": "clipped",
+ "attack": "sign_flip",
+ "n_byzantine": 2,
+ "seed": 2,
+ "acc_mean": 0.11726203963645651,
+ "acc_min": 0.06115758577043752,
+ "acc_nodes": [
+  0.1453764419661586,
+  0.10083653674577389,
+  0.16640289458664137,
+  0.11123671738770707,
+  0.06115758577043752,
+  0.10569749056801062,
+  0.13678498800971134,
+  0.12774135182811047,
+  0.10230612713719772,
+  0.1150802623648167
+ ],
+ "evaluated_nodes": [
+  1,
+  2,
+  3,
+  4,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11
+ ],
+ "wall_s": 51.3,
+ "config": {
+  "seed": 2,
+  "n_rounds": 20,
+  "local_steps": 10,
+  "batch_size": 32,
+  "eval_every": 20,
+  "results_dir": "results/",
+  "data": {
+   "name": "femnist",
+   "max_writers": 200,
+   "seed": 2,
+   "test_fraction": 0.2,
+   "min_samples_per_writer": 10
+  },
+  "model": {
+   "name": "mlp",
+   "depth": 2,
+   "width": 128
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.05,
+   "momentum": null,
+   "nesterov": false,
+   "weight_decay": 0.0,
+   "b1": null,
+   "b2": null,
+   "eps": null
+  },
+  "topology": {
+   "name": "random_regular",
+   "n_nodes": 12,
+   "degree": 4,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "gossip",
+   "gossip_rule": "clipped",
+   "client_message": "delta",
+   "aggregator": "weighted_mean",
+   "aggregator_kwargs": {
+    "tau": 0.3
+   },
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "sgd",
+    "learning_rate": 1.0,
+    "momentum": null,
+    "nesterov": false,
+    "weight_decay": 0.0,
+    "b1": null,
+    "b2": null,
+    "eps": null
+   },
+   "staleness": {
+    "name": "constant",
+    "a": 0.5,
+    "b": 4
+   },
+   "inner_state": "keep"
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "sign_flip",
+   "byzantine": [
+    0,
+    5
+   ],
+   "kwargs": {
+    "scale": 10.0,
+    "relative_to_anchor": true
+   }
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 0.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T20:59:58+00:00",
+  "commit": null,
+  "commit_short": null,
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.11.18",
+  "jax": "0.10.2",
+  "flax": "0.12.8",
+  "host": "devbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "(default)"
+ }
+}

@@ -1,0 +1,119 @@
+{
+ "arm": "star_median",
+ "attack": "sign_flip",
+ "n_byzantine": 2,
+ "seed": 2,
+ "acc_mean": 0.18562061950924869,
+ "acc_min": 0.18562061950924869,
+ "acc_nodes": [
+  0.18562061950924869
+ ],
+ "evaluated_nodes": [
+  0
+ ],
+ "wall_s": 48.9,
+ "config": {
+  "seed": 2,
+  "n_rounds": 20,
+  "local_steps": 10,
+  "batch_size": 32,
+  "eval_every": 20,
+  "results_dir": "results/",
+  "data": {
+   "name": "femnist",
+   "max_writers": 200,
+   "seed": 2,
+   "test_fraction": 0.2,
+   "min_samples_per_writer": 10
+  },
+  "model": {
+   "name": "mlp",
+   "depth": 2,
+   "width": 128
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.05,
+   "momentum": null,
+   "nesterov": false,
+   "weight_decay": 0.0,
+   "b1": null,
+   "b2": null,
+   "eps": null
+  },
+  "topology": {
+   "name": "star",
+   "n_nodes": 13,
+   "degree": 2,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "fedavg",
+   "gossip_rule": "mix",
+   "client_message": "delta",
+   "aggregator": "median",
+   "aggregator_kwargs": {},
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "sgd",
+    "learning_rate": 1.0,
+    "momentum": null,
+    "nesterov": false,
+    "weight_decay": 0.0,
+    "b1": null,
+    "b2": null,
+    "eps": null
+   },
+   "staleness": {
+    "name": "constant",
+    "a": 0.5,
+    "b": 4
+   },
+   "inner_state": "keep"
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "sign_flip",
+   "byzantine": [
+    1,
+    6
+   ],
+   "kwargs": {
+    "scale": 10.0
+   }
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 0.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T21:02:24+00:00",
+  "commit": null,
+  "commit_short": null,
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.11.18",
+  "jax": "0.10.2",
+  "flax": "0.12.8",
+  "host": "devbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "(default)"
+ }
+}

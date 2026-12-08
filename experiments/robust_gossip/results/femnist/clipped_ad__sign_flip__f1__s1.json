@@ -1,0 +1,142 @@
+{
+ "arm": "clipped_ad",
+ "attack": "sign_flip",
+ "n_byzantine": 1,
+ "seed": 1,
+ "acc_mean": 0.17516529449086177,
+ "acc_min": 0.08901707980326298,
+ "acc_nodes": [
+  0.13799344031010638,
+  0.1388983152736812,
+  0.2481619731736202,
+  0.17814726842372022,
+  0.11209139266379911,
+  0.2517814731796111,
+  0.08901707980326298,
+  0.2991743030092077,
+  0.1668363311548684,
+  0.18595181633755709,
+  0.11876484607004523
+ ],
+ "evaluated_nodes": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11
+ ],
+ "wall_s": 38.0,
+ "config": {
+  "seed": 1,
+  "n_rounds": 20,
+  "local_steps": 10,
+  "batch_size": 32,
+  "eval_every": 20,
+  "results_dir": "results/",
+  "data": {
+   "name": "femnist",
+   "max_writers": 200,
+   "seed": 1,
+   "test_fraction": 0.2,
+   "min_samples_per_writer": 10
+  },
+  "model": {
+   "name": "mlp",
+   "depth": 2,
+   "width": 128
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.05,
+   "momentum": null,
+   "nesterov": false,
+   "weight_decay": 0.0,
+   "b1": null,
+   "b2": null,
+   "eps": null
+  },
+  "topology": {
+   "name": "random_regular",
+   "n_nodes": 12,
+   "degree": 4,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "gossip",
+   "gossip_rule": "clipped",
+   "client_message": "delta",
+   "aggregator": "weighted_mean",
+   "aggregator_kwargs": {
+    "tau_rule": "adaptive",
+    "delta": 0.2
+   },
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "sgd",
+    "learning_rate": 1.0,
+    "momentum": null,
+    "nesterov": false,
+    "weight_decay": 0.0,
+    "b1": null,
+    "b2": null,
+    "eps": null
+   },
+   "staleness": {
+    "name": "constant",
+    "a": 0.5,
+    "b": 4
+   },
+   "inner_state": "keep"
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "sign_flip",
+   "byzantine": [
+    0
+   ],
+   "kwargs": {
+    "scale": 10.0,
+    "relative_to_anchor": true
+   }
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 0.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T20:55:52+00:00",
+  "commit": null,
+  "commit_short": null,
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.11.18",
+  "jax": "0.10.2",
+  "flax": "0.12.8",
+  "host": "devbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "(default)"
+ }
+}

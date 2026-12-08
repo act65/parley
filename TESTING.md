@@ -23,6 +23,7 @@ directory on the command line if you add other top-level directories.
 | same, with gossip (+41 tests), 2026-12-08, load average 13-19 | 207 passed | 119 s |
 | after merging R3 + R5 and wiring gossip x outer optimiser (2026-12-08) | 270 passed | 155 s |
 | R4 branch alone, after robust aggregation + attacks (load average ~20-30) | 272 passed | 144 s |
+| ClippedGossip + fallback branch (2026-12-08, load average 50-56) | 428 passed | 258 s |
 | after merging R3 + R4 + R5 (2026-12-08) | 375 passed, 1 failed (port-reuse race in a test; fixed, see test_close_releases_port_*) | 113 s |
 | `-m "not slow and not network and not expensive"` | 152 passed | 50 s |
 | `test_femnist_fedavg.py --run-expensive` (FEMNIST cache in `$FEMNIST_DIR`) | 1 | 47 s |
@@ -212,3 +213,23 @@ sends the honest mean, which is where Weiszfeld starts, and the smoothed step st
   devbox, then 15 clean runs. If it recurs, record the test id here.
 - `integration/test_nodes.py::test_dead_peer_does_not_hang_the_run` failed once at load ~50 (8 s
   round timeout) and passed on rerun.
+
+## Mutation check, ClippedGossip + aggregator fallback (2026-12-08)
+
+Each applied alone to a copy (imported via PYTHONPATH, checked); the four new test files run with
+`-m "not slow" -x`, so the first killing test is listed. 12 of 12 killed.
+
+| mutation | killed by |
+|---|---|
+| clip centre at 0 (clip x_j, not x_j - x_i) | `numerical/test_clipped_gossip.py::test_merge_equals_paper_form` |
+| self weight W_ii only (missing and clipped weight lost) | `unit/test_clipped_gossip_config.py::test_merge_contract` |
+| self weight 1 - sum W (ignores the clipping) | `numerical/test_clipped_gossip.py::test_merge_equals_paper_form` |
+| scale tau/d without min(1, .) (near neighbours pushed out) | `unit/test_clipped_gossip_config.py::test_single_far_neighbour_hand_computed` |
+| adaptive: self weight not counted in the 1 - delta budget | `numerical/test_clipped_gossip.py::test_byzantine_*[adaptive]` |
+| adaptive: weighted mean distance instead of RMS | `numerical/test_clipped_gossip.py::test_adaptive_tau_hand_example` |
+| adaptive: farthest neighbours first | `numerical/test_clipped_gossip.py::test_byzantine_*[adaptive]` |
+| `relative_to_anchor` ignored | `unit/test_clipped_gossip_config.py::test_relative_to_anchor_attacks_the_update` |
+| runtime passes current params (not round-start) as anchor | `unit/test_clipped_gossip_config.py::test_runtime_passes_round_start_params_as_anchor` |
+| fallback returns the mean | `numerical/test_aggregator_fallback.py::test_too_few_updates_*` |
+| fallback not counted | `numerical/test_aggregator_fallback.py::test_too_few_updates_*` |
+| Multi-Krum m > n - f still raises | `numerical/test_aggregator_fallback.py::test_too_few_updates_*[krum-<lambda>-5-6]` |
