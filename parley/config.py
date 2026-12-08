@@ -73,6 +73,9 @@ class StalenessConfig:
 class AlgorithmConfig:
     name: str = "fedavg"
     """fedavg (needs star) | gossip (D-PSGD, any symmetric topology but star; see parley/gossip.py)."""
+    gossip_rule: str = "mix"
+    """gossip only: mix (D-PSGD) | clipped (ClippedGossip; tau / tau_rule / delta are read from
+    aggregator_kwargs; see parley/gossip.py)."""
     client_message: str = "delta"
     """delta | params: what data-holding nodes send."""
     aggregator: str = "weighted_mean"

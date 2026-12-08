@@ -96,8 +96,23 @@ aggregate as its centre). Attacks (`attack.name`, `attack.kwargs`): `sign_flip`,
 `gaussian`, `alie`, `ipm`; any of them can also lie about the sample count with
 `attack.kwargs.report_n_samples=1e6`, which hijacks `weighted_mean`. Robust aggregators ignore
 the reported counts. `alie` and `ipm` see the honest updates of the round, so they run in the
-simulator only. Details and breakdown points: `parley/aggregators.py`, `parley/attacks.py`;
-experiment and figure: `experiments/robust/`.
+simulator only. `krum` and `trimmed_mean` fall back to the median (with a logged warning) when
+too few updates arrive, e.g. under `delivery.drop_prob`. Details and breakdown points:
+`parley/aggregators.py`, `parley/attacks.py`; experiment and figure: `experiments/robust/`.
+
+Without a server, `algorithm.gossip_rule=clipped` makes gossip Byzantine-robust (ClippedGossip,
+He, Karimireddy & Jaggi 2022): each node clips every neighbour's difference `x_j - x_i` to norm
+`tau` before mixing, so one round moves it by at most `tau` whatever its neighbours send. Set
+`algorithm.aggregator_kwargs.tau=1.0`, or `algorithm.aggregator_kwargs.tau_rule=adaptive` (with `delta`, a
+bound on the Byzantine mixing weight) for the paper's adaptive radius. For gossip, add
+`attack.kwargs.relative_to_anchor=true` to attack a node's local update instead of its params.
+Experiment: `experiments/robust_gossip/`.
+
+```bash
+uv run python -m parley.simulate algorithm.name=gossip algorithm.gossip_rule=clipped \
+    algorithm.aggregator_kwargs.tau=1.0 topology.name=random_regular topology.n_nodes=12 topology.degree=4 \
+    attack.name=scaling attack.kwargs.factor=1e6 'attack.byzantine=[0]'
+```
 
 ## Layout
 

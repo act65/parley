@@ -41,13 +41,24 @@ for stateful ones reads the centre from ``NodeState.extras[CENTER_KEY]`` (zeros 
 round, as in the paper's v_0 = 0) and stores the new aggregate there. So the state lives in the
 aggregating node's own ``NodeState``: one per node, which also holds for gossip (R3).
 
+**Too few updates: fall back to the median.** ``trimmed_mean`` needs ``n > 2b`` and ``krum``
+needs ``n >= 2f + 3`` (and ``m <= n - f``). Under message drops (``delivery.drop_prob``) or dead
+peers a server can receive fewer. Then the rule returns the coordinate-wise ``median`` of what
+arrived instead of raising, logs a warning, and increments ``FALLBACK_COUNTS[name]`` (a
+process-wide ``collections.Counter``; ``reset_fallback_counts()`` clears it). The median is the
+robust rule with no minimum n (breakdown k < n/2). Invalid kwargs (negative f, trim fraction
+>= 0.5, m < 1) still raise. Under jit the check runs at trace time (it depends only on n), so
+the warning and the count are per trace, not per call.
+
 All aggregators here are jit-compatible (``jax.jit(lambda u: agg(u, None))(updates)``) given
 static kwargs; argument checks depend only on ``len(updates)``.
 """
 from __future__ import annotations
 
+import collections
 import dataclasses
 import functools
+import logging
 import numbers
 from typing import Any, Callable, Sequence
 
@@ -58,6 +69,22 @@ from jax.flatten_util import ravel_pytree
 from parley.types import PyTree
 
 Aggregator = Callable[[Sequence[PyTree], "jax.Array | None"], PyTree]
+
+log = logging.getLogger(__name__)
+
+FALLBACK_COUNTS: collections.Counter = collections.Counter()
+"""Number of calls (per aggregator name) that fell back to the median for lack of updates."""
+
+
+def reset_fallback_counts() -> None:
+    FALLBACK_COUNTS.clear()
+
+
+def _fallback_to_median(name: str, reason: str, updates: Sequence[PyTree]) -> PyTree:
+    FALLBACK_COUNTS[name] += 1
+    log.warning("%s: %s; falling back to the coordinate-wise median of the %d updates received",
+                name, reason, len(updates))
+    return median(updates)
 
 __all__ = [
     "Aggregator",
@@ -73,6 +100,8 @@ __all__ = [
     "CENTER_KEY",
     "AGGREGATORS",
     "make_aggregator",
+    "FALLBACK_COUNTS",
+    "reset_fallback_counts",
     "stack",
     "flatten_updates",
 ]
@@ -120,17 +149,24 @@ def median(updates: Sequence[PyTree], weights: jax.Array | None = None) -> PyTre
     return jax.tree.map(lambda x: jnp.median(x, axis=0).astype(x.dtype), stack(updates))
 
 
-def trim_count(trim: int | float, n: int) -> int:
-    """Number of values dropped from EACH side: ``trim`` if int, else ``floor(trim * n)``."""
+def _trim_b(trim: int | float, n: int) -> int:
+    """``trim`` validated: the count per side (int), or ``floor(trim * n)`` for a fraction."""
     if isinstance(trim, bool) or not isinstance(trim, (numbers.Integral, float)):
         raise ValueError(f"trim must be an int count or a float fraction, got {trim!r}")
     if not isinstance(trim, numbers.Integral):
         if not 0.0 <= trim < 0.5:
             raise ValueError(f"trim fraction must be in [0, 0.5), got {trim}")
-        b = int(trim * n)
-    else:
-        b = int(trim)
-    if b < 0 or n <= 2 * b:
+        return int(trim * n)
+    if trim < 0:
+        raise ValueError(f"trim count must be >= 0, got {trim}")
+    return int(trim)
+
+
+def trim_count(trim: int | float, n: int) -> int:
+    """Number of values dropped from EACH side: ``trim`` if int, else ``floor(trim * n)``.
+    Raises if ``n <= 2b`` (``trimmed_mean`` itself falls back to the median then)."""
+    b = _trim_b(trim, n)
+    if n <= 2 * b:
         raise ValueError(f"trimmed mean needs n > 2 * trim, got n={n}, trim={b} per side")
     return b
 
@@ -138,9 +174,12 @@ def trim_count(trim: int | float, n: int) -> int:
 def trimmed_mean(updates: Sequence[PyTree], weights: jax.Array | None = None, *, trim: int | float = 0.1) -> PyTree:
     """Coordinate-wise trimmed mean: per scalar, drop the ``b`` largest and ``b`` smallest values and
     average the remaining ``n - 2b`` (Yin et al. 2018). ``trim``: int = b, float = fraction of n
-    per side (b = floor(trim * n)). Ignores ``weights``. Bounded for at most b outliers."""
+    per side (b = floor(trim * n)). Ignores ``weights``. Bounded for at most b outliers.
+    With ``n <= 2b`` updates: the median (logged, counted; module docstring)."""
     n = len(updates)
-    b = trim_count(trim, n)
+    b = _trim_b(trim, n)
+    if n <= 2 * b:
+        return _fallback_to_median("trimmed_mean", f"needs n > 2 * trim, got n={n}, trim={b} per side", updates)
 
     def leaf(x):
         s = jnp.sort(x, axis=0)
@@ -171,12 +210,15 @@ def krum(updates: Sequence[PyTree], weights: jax.Array | None = None, *, f: int,
     """Krum (m=1) / Multi-Krum (m>1) of Blanchard et al. 2017. Each update is scored by the sum of
     squared global-L2 distances to its n - f - 2 nearest neighbours; the output is the mean of
     the m lowest-scoring updates (ties: lowest index). Krum returns one of the inputs exactly.
-    Requires n >= 2f + 3 (the paper's condition) and 1 <= m <= n - f. Ignores ``weights``."""
+    Requires n >= 2f + 3 (the paper's condition) and 1 <= m <= n - f; with fewer updates it
+    returns the median (logged, counted; module docstring). Ignores ``weights``."""
     n = len(updates)
-    if f < 0 or n < 2 * f + 3:
-        raise ValueError(f"krum needs n >= 2f + 3, got n={n}, f={f}")
-    if not 1 <= m <= n - f:
-        raise ValueError(f"multi-krum needs 1 <= m <= n - f, got m={m}, n={n}, f={f}")
+    if f < 0 or m < 1:
+        raise ValueError(f"krum needs f >= 0 and m >= 1, got f={f}, m={m}")
+    if n < 2 * f + 3:
+        return _fallback_to_median("krum", f"needs n >= 2f + 3, got n={n}, f={f}", updates)
+    if m > n - f:
+        return _fallback_to_median("krum", f"multi-krum needs m <= n - f, got m={m}, n={n}, f={f}", updates)
     x, unravel = flatten_updates(updates)
     idx = jnp.argsort(krum_scores(x, f), stable=True)[:m]
     return unravel(jnp.mean(x[idx], axis=0))

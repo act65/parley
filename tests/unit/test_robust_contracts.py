@@ -63,11 +63,13 @@ def test_registry_and_factories():
 
 
 @pytest.mark.parametrize("call", [
-    lambda u: trimmed_mean(u, trim=4),        # n = 8 needs n > 2 * trim
     lambda u: trimmed_mean(u, trim=0.5),      # fraction must be < 0.5
     lambda u: trimmed_mean(u, trim=True),
-    lambda u: krum(u, f=3),                   # n = 8 < 2f + 3 = 9
-    lambda u: krum(u, f=2, m=7),              # m > n - f
+    lambda u: trimmed_mean(u, trim=-1),
+    lambda u: krum(u, f=-1),
+    lambda u: krum(u, f=2, m=0),
+    # too FEW updates (trim=4 at n=8, krum f=3 at n=8, m > n - f) falls back to the median:
+    # tests/numerical/test_aggregator_fallback.py
     lambda u: centered_clipping(u, tau=0.0),
     lambda u: median([]),
 ])
