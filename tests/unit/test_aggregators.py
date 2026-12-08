@@ -3,7 +3,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from deai.aggregators import AGGREGATORS, make_aggregator, mean, weighted_mean
+from parley.aggregators import AGGREGATORS, make_aggregator, mean, weighted_mean
 
 
 def _updates(rng, k=3):

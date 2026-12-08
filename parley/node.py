@@ -2,7 +2,7 @@
 
 CLI contract (deploy/ and scripts/ depend on it):
 
-    python -m deai.node node.id=<int> 'node.addresses=[host:port,...]' topology.name=<star|ring|complete> \
+    python -m parley.node node.id=<int> 'node.addresses=[host:port,...]' topology.name=<star|ring|complete> \
         [n_rounds=<n>] [results_dir=<dir>] [data=<synthetic|femnist|...>] [<other hydra overrides>]
 
 * ``node.addresses`` lists ALL nodes in id order; the node takes its port from its own entry,
@@ -26,18 +26,18 @@ import time
 from pathlib import Path
 from typing import Any
 
-from deai.config import RunConfig
-from deai.data import make_dataset
-from deai.privacy import epsilon
-from deai.provenance import run_provenance
-from deai.runtime import NodeRuntime, build_spec
-from deai.transport.http import HttpTransport
-from deai.transport.wire import encode
-from deai.types import Message
+from parley.config import RunConfig
+from parley.data import make_dataset
+from parley.privacy import epsilon
+from parley.provenance import run_provenance
+from parley.runtime import NodeRuntime, build_spec
+from parley.transport.http import HttpTransport
+from parley.transport.wire import encode
+from parley.types import Message
 
 __all__ = ["RoundCollector", "run_node", "main"]
 
-log = logging.getLogger("deai.node")
+log = logging.getLogger("parley.node")
 
 
 class RoundCollector:
@@ -154,7 +154,7 @@ def run_node(cfg: RunConfig) -> dict[str, Any]:
     if cfg.privacy.enabled and rt.has_data:
         eps, alpha = epsilon(cfg.privacy.noise_multiplier, cfg.n_rounds, cfg.privacy.delta)
         privacy = {"epsilon": eps, "delta": cfg.privacy.delta, "alpha": alpha, "releases": cfg.n_rounds,
-                   "adjacency": "any change to this node's dataset (sensitivity 2C); see deai/privacy.py"}
+                   "adjacency": "any change to this node's dataset (sensitivity 2C); see parley/privacy.py"}
     result = {
         "node_id": i,
         "role": role,

@@ -1,4 +1,4 @@
-"""Launch N ``deai.node`` processes on this machine (localhost ports). Used by
+"""Launch N ``parley.node`` processes on this machine (localhost ports). Used by
 ``scripts/launch_local.py`` and the integration tests.
 
     launch_local(n_nodes, overrides, results_dir, base_port=None, start_delays=None,
@@ -34,7 +34,7 @@ def free_ports(n: int) -> list[int]:
 
 def node_command(node_id: int, addresses: Sequence[str], overrides: Sequence[str] = ()) -> list[str]:
     return [
-        sys.executable, "-m", "deai.node",
+        sys.executable, "-m", "parley.node",
         f"node.id={node_id}",
         f"node.addresses=[{','.join(addresses)}]",
         *overrides,

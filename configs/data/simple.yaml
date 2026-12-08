@@ -1,4 +1,4 @@
-# IID linear regression (deai.data.synthetic.Simple).
+# IID linear regression (parley.data.synthetic.Simple).
 name: simple
 n_train: 200
 n_test: 50

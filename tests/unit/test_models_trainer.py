@@ -6,8 +6,8 @@ import numpy as np
 import optax
 import pytest
 
-from deai.models import MLP, Model, make_model
-from deai.trainer import Trainer, make_optimizer
+from parley.models import MLP, Model, make_model
+from parley.trainer import Trainer, make_optimizer
 
 
 def _reg_model():

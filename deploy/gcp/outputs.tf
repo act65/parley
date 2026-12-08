@@ -45,7 +45,7 @@ output "status_command" {
 
 output "serial_log_command" {
   description = "Paste to read node 0's startup-script output from the serial console (change the name for other nodes)."
-  value       = "gcloud compute instances get-serial-port-output ${google_compute_instance.node[0].name} --project ${var.project_id} --zone ${var.zone} | grep deai"
+  value       = "gcloud compute instances get-serial-port-output ${google_compute_instance.node[0].name} --project ${var.project_id} --zone ${var.zone} | grep parley"
 }
 
 output "ssh_command" {

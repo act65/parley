@@ -1,4 +1,4 @@
-# FEMNIST (LEAF) via deai.data.femnist.FemnistDataset. Get the data: python scripts/get_femnist.py
+# FEMNIST (LEAF) via parley.data.femnist.FemnistDataset. Get the data: python scripts/get_femnist.py
 # Location: data_dir if set, else $FEMNIST_DIR, else ./data/femnist.
 name: femnist
 data_dir: null

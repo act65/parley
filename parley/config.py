@@ -12,7 +12,7 @@ import dataclasses
 import typing
 from typing import Any, Mapping
 
-from deai.privacy import PrivacyConfig
+from parley.privacy import PrivacyConfig
 
 __all__ = [
     "OptimizerConfig",
@@ -80,7 +80,7 @@ class DeliveryConfig:
 
 @dataclasses.dataclass(frozen=True)
 class NodeConfig:
-    """The HTTP node (``python -m deai.node``)."""
+    """The HTTP node (``python -m parley.node``)."""
 
     id: int = 0
     addresses: tuple[str, ...] = ()

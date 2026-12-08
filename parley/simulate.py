@@ -2,7 +2,7 @@
 
     simulate(runtimes, n_rounds, network, eval_every=1) -> SimulationResult
     run(cfg: RunConfig, dataset=None) -> SimulationResult      builds everything from config
-    python -m deai.simulate <hydra overrides>                  writes <results_dir>/simulation.json
+    python -m parley.simulate <hydra overrides>                  writes <results_dir>/simulation.json
 
 Each round r: the network clock is set to r; every data-holding node runs ``local_phase`` and
 sends; every data-less node drains, merges and sends; every data-holding node drains and merges
@@ -19,11 +19,11 @@ from typing import Any, Sequence
 
 import jax
 
-from deai.config import RunConfig
-from deai.data import FederatedDataset, make_dataset
-from deai.runtime import NodeRuntime, RunSpec, build_spec
-from deai.transport.memory import MemoryNetwork
-from deai.types import NodeState
+from parley.config import RunConfig
+from parley.data import FederatedDataset, make_dataset
+from parley.runtime import NodeRuntime, RunSpec, build_spec
+from parley.transport.memory import MemoryNetwork
+from parley.types import NodeState
 
 __all__ = ["SimulationResult", "simulate", "run", "build_runtimes", "delivery_key"]
 
@@ -93,7 +93,7 @@ def main() -> None:
     import hydra
     from omegaconf import DictConfig, OmegaConf
 
-    from deai.provenance import run_provenance
+    from parley.provenance import run_provenance
 
     @hydra.main(version_base="1.3", config_path="../configs", config_name="config")
     def _main(dcfg: DictConfig) -> None:

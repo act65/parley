@@ -3,8 +3,8 @@ have disjoint held-out splits, the stated labelling function, and real heterogen
 import numpy as np
 import pytest
 
-from deai.data import batches, make_dataset
-from deai.data.synthetic import FeSimple, Simple
+from parley.data import batches, make_dataset
+from parley.data.synthetic import FeSimple, Simple
 
 import jax
 

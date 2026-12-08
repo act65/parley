@@ -16,7 +16,7 @@ import dataclasses
 
 import jax
 
-from deai.types import Message
+from parley.types import Message
 
 __all__ = ["MemoryNetwork", "MemoryTransport", "SendEvent"]
 

@@ -1,4 +1,4 @@
-"""Tests for deai/data/femnist.py and scripts/get_femnist.py.
+"""Tests for parley/data/femnist.py and scripts/get_femnist.py.
 
 Claims checked (docstring of femnist.py) and where:
   C1 protocol: n_silos/input_shape/n_outputs/task, Silo arrays with the documented dtypes,
@@ -28,9 +28,9 @@ import os
 import numpy as np
 import pytest
 
-from deai.data import femnist
-from deai.data.base import FederatedDataset, Silo
-from deai.data.femnist import FemnistDataset
+from parley.data import femnist
+from parley.data.base import FederatedDataset, Silo
+from parley.data.femnist import FemnistDataset
 
 # --------------------------------------------------------------------------- fixtures
 
@@ -347,7 +347,7 @@ def real(request):
 @pytest.mark.expensive
 class TestRealData:
     # flwrlabs/femnist dataset card: 814,277 samples, 62 classes. Writer count measured on the
-    # pinned revision on 2026-12-08 (see deai/data/README.md); LEAF reports ~3,500 writers.
+    # pinned revision on 2026-12-08 (see parley/data/README.md); LEAF reports ~3,500 writers.
     N_SAMPLES = 814277
     N_WRITERS = 3597
 

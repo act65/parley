@@ -10,9 +10,9 @@ import numpy as np
 import optax
 import pytest
 
-from deai.aggregators import mean
-from deai.algorithms import FedAvg, RoundContext
-from deai.types import Message
+from parley.aggregators import mean
+from parley.algorithms import FedAvg, RoundContext
+from parley.types import Message
 
 SERVER = RoundContext(node_id=0, round=5, has_data=False, n_samples=0, in_neighbours=(1, 2, 3),
                       out_neighbours=(1, 2, 3), mixing_weights={})

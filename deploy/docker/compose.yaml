@@ -11,7 +11,7 @@
 #   HOST_UID / HOST_GID                     (container user, so results are owned by you)
 #   GIT_COMMIT                              (recorded in result files; `make demo-docker` sets it)
 
-name: deai
+name: parley
 
 x-node: &node
   build:
@@ -19,7 +19,7 @@ x-node: &node
     dockerfile: deploy/docker/Dockerfile
     args:
       GIT_COMMIT: ${GIT_COMMIT:-unknown}
-  image: deai-node:latest
+  image: parley-node:latest
   user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
   volumes:
     - ${RESULTS_HOST_DIR:-../../results/docker}:/app/results

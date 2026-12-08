@@ -26,7 +26,7 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-from deai.models import Model
+from parley.models import Model
 
 __all__ = ["Trainer", "make_optimizer"]
 

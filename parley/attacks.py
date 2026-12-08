@@ -14,7 +14,7 @@ from typing import Callable
 
 import jax
 
-from deai.types import PyTree
+from parley.types import PyTree
 
 __all__ = ["AttackContext", "Attack", "identity", "ATTACKS", "make_attack"]
 

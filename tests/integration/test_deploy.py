@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from deai.launch import free_ports
+from parley.launch import free_ports
 
 REPO = Path(__file__).resolve().parents[2]
 DOCKER = REPO / "deploy" / "docker"
@@ -75,7 +75,7 @@ def test_docker_compose_star_end_to_end(tmp_path):
     results.mkdir()
     env = dict(os.environ, RESULTS_HOST_DIR=str(results), DATA_HOST_DIR=str(tmp_path), N_ROUNDS="3",
                HOST_UID=str(os.getuid()), HOST_GID=str(os.getgid()))
-    cmd = ["docker", "compose", "-f", str(DOCKER / "compose.yaml"), "-p", f"deaitest{os.getpid()}"]
+    cmd = ["docker", "compose", "-f", str(DOCKER / "compose.yaml"), "-p", f"parleytest{os.getpid()}"]
     try:
         r = subprocess.run([*cmd, "up", "--build"], env=env, capture_output=True, text=True, timeout=1800)
         assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-4000:]

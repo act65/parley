@@ -27,16 +27,16 @@ from typing import Any, Sequence
 import jax
 import numpy as np
 
-from deai.aggregators import make_aggregator
-from deai.algorithms import Algorithm, FedAvg, RoundContext
-from deai.attacks import Attack, AttackContext, make_attack
-from deai.config import RunConfig
-from deai.data import FederatedDataset, batches, make_dataset
-from deai.models import Model, make_model
-from deai.privacy import gaussian_mechanism
-from deai.topology import Topology, make_topology
-from deai.trainer import Trainer, make_optimizer
-from deai.types import Message, NodeState, PyTree
+from parley.aggregators import make_aggregator
+from parley.algorithms import Algorithm, FedAvg, RoundContext
+from parley.attacks import Attack, AttackContext, make_attack
+from parley.config import RunConfig
+from parley.data import FederatedDataset, batches, make_dataset
+from parley.models import Model, make_model
+from parley.privacy import gaussian_mechanism
+from parley.topology import Topology, make_topology
+from parley.trainer import Trainer, make_optimizer
+from parley.types import Message, NodeState, PyTree
 
 __all__ = [
     "RunSpec",
@@ -69,7 +69,7 @@ def dataset_meta(data_cfg: dict, n_silos: int) -> tuple[tuple[int, ...], int, st
     """(input_shape, n_outputs, task) WITHOUT loading data when the dataset class declares them
     as class attributes (FEMNIST does), so a data-less server needs no data on disk."""
     if data_cfg["name"] == "femnist":
-        from deai.data.femnist import FemnistDataset
+        from parley.data.femnist import FemnistDataset
 
         return tuple(FemnistDataset.input_shape), FemnistDataset.n_outputs, FemnistDataset.task
     ds = make_dataset(data_cfg, n_silos)

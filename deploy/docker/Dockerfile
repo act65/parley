@@ -17,14 +17,14 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-install-project
 
-COPY deai ./deai
+COPY parley ./parley
 COPY configs ./configs
-COPY deploy/docker/entrypoint.sh /usr/local/bin/deai-node
-RUN uv sync --frozen && chmod 755 /usr/local/bin/deai-node && mkdir -p /app/results && chmod 777 /app/results
+COPY deploy/docker/entrypoint.sh /usr/local/bin/parley-node
+RUN uv sync --frozen && chmod 755 /usr/local/bin/parley-node && mkdir -p /app/results && chmod 777 /app/results
 
-# The commit is recorded in every result file (deai/provenance.py reads it when git is absent).
+# The commit is recorded in every result file (parley/provenance.py reads it when git is absent).
 ARG GIT_COMMIT=unknown
-ENV DEAI_GIT_COMMIT=$GIT_COMMIT
+ENV PARLEY_GIT_COMMIT=$GIT_COMMIT
 
 EXPOSE 5000
-ENTRYPOINT ["/usr/local/bin/deai-node"]
+ENTRYPOINT ["/usr/local/bin/parley-node"]

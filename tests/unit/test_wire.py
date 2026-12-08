@@ -11,8 +11,8 @@ import msgpack
 import numpy as np
 import pytest
 
-from deai.transport.wire import WireError, decode, encode
-from deai.types import Message
+from parley.transport.wire import WireError, decode, encode
+from parley.types import Message
 
 TEMPLATE = {"params": {"dense": {"kernel": jnp.zeros((3, 4), jnp.float32), "bias": jnp.zeros((4,), jnp.float32)}}}
 

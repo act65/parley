@@ -56,7 +56,7 @@ resource "random_id" "run" {
 
 resource "google_service_account" "node" {
   account_id   = "${var.name_prefix}-node"
-  display_name = "deai node VMs (writes results to the run bucket, writes logs)"
+  display_name = "parley node VMs (writes results to the run bucket, writes logs)"
 
   depends_on = [google_project_service.apis]
 }
@@ -176,7 +176,7 @@ resource "google_compute_instance" "node" {
   tags         = [local.node_tag]
 
   labels = {
-    app     = "deai"
+    app     = "parley"
     run     = local.run_id
     node_id = tostring(count.index)
   }

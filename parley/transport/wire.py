@@ -19,7 +19,7 @@ import jax
 import numpy as np
 from flax import serialization
 
-from deai.types import Message, PyTree
+from parley.types import Message, PyTree
 
 __all__ = ["WIRE_VERSION", "WireError", "encode", "decode"]
 

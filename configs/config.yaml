@@ -1,5 +1,5 @@
-# Default run config. Typed schema and field docs: deai/config.py (unknown keys are rejected).
-# Simulator:  python -c "from deai.simulate import run; ..."  (or tests); HTTP node: python -m deai.node
+# Default run config. Typed schema and field docs: parley/config.py (unknown keys are rejected).
+# Simulator:  python -c "from parley.simulate import run; ..."  (or tests); HTTP node: python -m parley.node
 defaults:
   - data: synthetic
   - model: mlp

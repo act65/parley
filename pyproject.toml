@@ -3,7 +3,7 @@ requires = ["setuptools >= 64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "deai"  # placeholder; renamed once the project name is chosen
+name = "parley-jax"  # import name: parley
 version = "0.1.0"
 description = "Federated and decentralised learning in JAX, over plain HTTP."
 readme = "README.md"
@@ -32,7 +32,7 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["deai*"]
+include = ["parley*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

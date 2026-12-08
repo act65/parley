@@ -110,11 +110,11 @@ def run_provenance(extra: dict | None = None) -> dict:
         "host": platform.node(),
         "platform": os.environ.get("JAX_PLATFORMS", "(default)"),
     }
-    if stamp["commit"] is None and os.environ.get("DEAI_GIT_COMMIT", "unknown") != "unknown":
+    if stamp["commit"] is None and os.environ.get("PARLEY_GIT_COMMIT", "unknown") != "unknown":
         # no git (e.g. inside the docker image): use the commit baked in at build time
-        stamp["commit"] = os.environ["DEAI_GIT_COMMIT"]
+        stamp["commit"] = os.environ["PARLEY_GIT_COMMIT"]
         stamp["commit_short"] = stamp["commit"][:7]
-        stamp["commit_source"] = "env:DEAI_GIT_COMMIT"
+        stamp["commit_source"] = "env:PARLEY_GIT_COMMIT"
     if extra:
         stamp.update(extra)
     return stamp

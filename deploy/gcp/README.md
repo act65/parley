@@ -1,6 +1,6 @@
 # Multi-machine run on GCP (Terraform)
 
-This optional path runs one `deai` node per VM on Google Cloud, with the nodes talking over HTTP on a
+This optional path runs one `parley` node per VM on Google Cloud, with the nodes talking over HTTP on a
 private network. The main way to reproduce results is the local one (see the repo README). Use
 this path to show that the same code works on separate machines.
 
@@ -11,7 +11,7 @@ Each VM, on first boot:
 2. if `dataset = "femnist"`, downloads FEMNIST with `scripts/get_femnist.py` (on data-holding nodes
    only; the star server skips it);
 3. runs
-   `python -m deai.node node.id=<i> node.addresses=[ip0:port,...] topology.name=<t> n_rounds=<n> results_dir=/opt/deai/results data=<dataset> <extra_overrides>`
+   `python -m parley.node node.id=<i> node.addresses=[ip0:port,...] topology.name=<t> n_rounds=<n> results_dir=/opt/parley/results data=<dataset> <extra_overrides>`
    under a timeout (`node_timeout_minutes`);
 4. uploads `node-<i>.json`, `node-<i>.log` and `node-<i>.status.json` (exit status and git commit)
    to `gs://<bucket>/<run_id>/`, even if a step failed;
@@ -22,13 +22,13 @@ Each VM, on first boot:
 
 | Resource | Why |
 |---|---|
-| VPC `deai-vpc` + subnet `10.10.0.0/24` | Isolated from anything else in the project. Private Google Access is on, so GCS uploads skip NAT. |
+| VPC `parley-vpc` + subnet `10.10.0.0/24` | Isolated from anything else in the project. Private Google Access is on, so GCS uploads skip NAT. |
 | `n_nodes` VMs, no external IPs | Node *i* has the fixed IP `cidrhost(subnet, 10+i)`, e.g. `10.10.0.10`, `10.10.0.11`, ... Terraform knows the full `node.addresses` list at plan time, so no service discovery is needed. |
 | Cloud Router + Cloud NAT | Outbound-only internet for apt, GitHub, PyPI and the dataset download. |
-| Firewall: `node_port` from nodes only | Source and target are the `deai-node` network tag, so nothing outside the subnet can reach a node. |
+| Firewall: `node_port` from nodes only | Source and target are the `parley-node` network tag, so nothing outside the subnet can reach a node. |
 | Firewall: SSH from `35.235.240.0/20` only | This is Google's IAP range. SSH works only through `gcloud compute ssh --tunnel-through-iap`; port 22 is not open to the internet. |
-| GCS bucket `<project>-deai-results-<random>` | Holds the results. `force_destroy = true`: **`terraform destroy` deletes the results too**, so fetch them first. |
-| Service account `deai-node` | Least privilege: `roles/storage.objectCreator` on the results bucket only (it can upload but cannot read, list or delete) plus `roles/logging.logWriter`. |
+| GCS bucket `<project>-parley-results-<random>` | Holds the results. `force_destroy = true`: **`terraform destroy` deletes the results too**, so fetch them first. |
+| Service account `parley-node` | Least privilege: `roles/storage.objectCreator` on the results bucket only (it can upload but cannot read, list or delete) plus `roles/logging.logWriter`. |
 | APIs | compute, iam, iap, logging, storage (left enabled on destroy). |
 
 **Design choices**
@@ -46,7 +46,7 @@ Each VM, on first boot:
   (2) `timeout` kills a node that runs past `node_timeout_minutes`, and the VM still uploads and
   powers off. (3) GCP's own `max_run_duration` stops the VM at `node_timeout_minutes + 30` minutes
   even if the script hangs.
-- **The run happens only once per VM.** After one attempt the script leaves `/var/lib/deai/done`
+- **The run happens only once per VM.** After one attempt the script leaves `/var/lib/parley/done`
   behind. If you restart a VM by hand (e.g. to debug it), it neither reruns the node nor powers off.
   Changing any run variable and running `terraform apply` again replaces the VMs and starts a new
   run under a new `run_id`.
@@ -65,7 +65,7 @@ Each VM, on first boot:
   `gcloud compute regions describe us-central1 --project <id> --format="table(quotas.metric,quotas.limit,quotas.usage)" | grep -i cpus`.
   To request more, use IAM & Admin > Quotas.
 - The repo must be clonable over HTTPS without credentials (i.e. public), and `git_ref` must
-  contain `deai.node` (and `scripts/get_femnist.py` if you use FEMNIST).
+  contain `parley.node` (and `scripts/get_femnist.py` if you use FEMNIST).
 
 ## Step by step
 
@@ -73,9 +73,9 @@ Each VM, on first boot:
    quotas (for example, a dev project that caps running vCPUs), makes the bill easy to read, and lets
    you delete everything by deleting the project.
    ```bash
-   gcloud projects create my-deai-run-123456
+   gcloud projects create my-parley-run-123456
    gcloud billing accounts list
-   gcloud billing projects link my-deai-run-123456 --billing-account XXXXXX-XXXXXX-XXXXXX
+   gcloud billing projects link my-parley-run-123456 --billing-account XXXXXX-XXXXXX-XXXXXX
    ```
    Consider setting a budget alert on the project (Billing > Budgets & alerts).
 2. **Authenticate Terraform:**
@@ -157,24 +157,24 @@ disks still cost 4 x $0.0027 x 730 h, about **$8 per month** for 4 nodes. Run `t
 ## Troubleshooting
 
 **See what a node is doing.** The startup script writes to the serial console and to
-`/var/log/deai-node.log`. Every line it writes starts with `deai`.
+`/var/log/parley-node.log`. Every line it writes starts with `parley`.
 ```bash
 terraform output -raw serial_log_command | sh            # node 0; edit the VM name for others
-gcloud compute instances get-serial-port-output deai-node-02 --zone us-central1-a | grep -E 'deai|startup-script'
+gcloud compute instances get-serial-port-output parley-node-02 --zone us-central1-a | grep -E 'parley|startup-script'
 ```
 You can also open Cloud Logging and filter on `resource.type="gce_instance"` and "startup-script".
 
 **SSH in** (only works through IAP and only while the VM is running):
 ```bash
-gcloud compute ssh deai-node-01 --zone us-central1-a --tunnel-through-iap
-sudo tail -f /var/log/deai-node.log
+gcloud compute ssh parley-node-01 --zone us-central1-a --tunnel-through-iap
+sudo tail -f /var/log/parley-node.log
 sudo journalctl -u google-startup-scripts.service
 ```
 If IAP refuses the connection, your account needs `roles/iap.tunnelResourceAccessor` (Owner already
-has it). The firewall rule `deai-allow-ssh-iap` must also exist.
+has it). The firewall rule `parley-allow-ssh-iap` must also exist.
 
 **A VM powered off before you could look.** Start it again with
-`gcloud compute instances start deai-node-01 --zone ...`. Because `/var/lib/deai/done` exists, the
+`gcloud compute instances start parley-node-01 --zone ...`. Because `/var/lib/parley/done` exists, the
 script exits at once, so the VM stays up for inspection. Stop it again when you are done, or
 destroy the deployment.
 

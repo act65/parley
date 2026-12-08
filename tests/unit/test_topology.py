@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from deai.topology import complete, is_connected, make_topology, random_regular, ring, star
+from parley.topology import complete, is_connected, make_topology, random_regular, ring, star
 
 
 def test_star_server_zero_talks_to_all_clients_only():

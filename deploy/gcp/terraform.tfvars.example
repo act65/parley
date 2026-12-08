@@ -1,6 +1,6 @@
 # Copy to terraform.tfvars (git-ignored) and edit:  cp terraform.tfvars.example terraform.tfvars
 
-project_id = "my-deai-run-123456" # a dedicated project is recommended (README, step 1)
+project_id = "my-parley-run-123456" # a dedicated project is recommended (README, step 1)
 region     = "us-central1"
 zone       = "us-central1-a"
 

@@ -8,7 +8,7 @@ converge to a degree-weighted average, not the mean.
 import numpy as np
 import pytest
 
-from deai.topology import complete, metropolis_hastings, random_regular, ring, star
+from parley.topology import complete, metropolis_hastings, random_regular, ring, star
 
 GRAPHS = {"ring5": ring(5), "complete4": complete(4), "star5": star(5), "rr8": random_regular(8, 3, seed=0)}
 

@@ -7,14 +7,14 @@ Measured on devbox 2026-12-08: pooled accuracy 0.342 after 15 rounds (47 s). Thr
 sanity floor (chance is 0.016), not a benchmark."""
 import pytest
 
-from deai.runtime import build_spec
-from deai.simulate import run
+from parley.runtime import build_spec
+from parley.simulate import run
 
 pytestmark = pytest.mark.expensive
 
 
 def test_fedavg_learns_femnist(make_cfg):
-    from deai.data.femnist import cache_present
+    from parley.data.femnist import cache_present
 
     if not cache_present():
         pytest.skip("FEMNIST cache missing (scripts/get_femnist.py, FEMNIST_DIR)")

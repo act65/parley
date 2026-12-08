@@ -1,4 +1,4 @@
-"""Integration (network, slow): real ``python -m deai.node`` processes on localhost.
+"""Integration (network, slow): real ``python -m parley.node`` processes on localhost.
 
 Key claim: for sync star FedAvg with the same seed and config, the in-process simulator and
 separate HTTP node processes produce the same final parameters on every node (the HTTP path runs
@@ -16,9 +16,9 @@ from flax import serialization
 from hydra import compose, initialize_config_dir
 from omegaconf import OmegaConf
 
-from deai.config import RunConfig
-from deai.launch import launch_local
-from deai.simulate import run
+from parley.config import RunConfig
+from parley.launch import launch_local
+from parley.simulate import run
 
 pytestmark = [pytest.mark.network, pytest.mark.slow]
 

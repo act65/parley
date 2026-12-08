@@ -44,7 +44,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from deai.types import PyTree
+from parley.types import PyTree
 
 __all__ = [
     "PrivacyConfig",

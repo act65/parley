@@ -1,11 +1,11 @@
-"""Download FEMNIST and convert it to the cache read by ``deai.data.femnist``.
+"""Download FEMNIST and convert it to the cache read by ``parley.data.femnist``.
 
     pip install -e .                  # or: uv sync
     python scripts/get_femnist.py     # -> data/femnist/ (or $FEMNIST_DIR, or --out DIR)
 
 Source: Hugging Face dataset ``flwrlabs/femnist`` at a pinned revision: one parquet file,
 814,277 samples with per-writer ids, 62 classes. License BSD-2-Clause. Cite LEAF (Caldas et al.,
-"LEAF: A Benchmark for Federated Settings", arXiv:1812.01097); see deai/data/README.md.
+"LEAF: A Benchmark for Federated Settings", arXiv:1812.01097); see parley/data/README.md.
 
 The download is checked against the size and sha256 recorded below. Idempotent: does nothing if
 a complete cache already exists (``--force`` rebuilds). The raw parquet is kept in
@@ -23,7 +23,7 @@ import numpy as np
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from deai.data import femnist  # noqa: E402
+from parley.data import femnist  # noqa: E402
 
 REPO = "flwrlabs/femnist"
 REVISION = "df739a2b09df2b5cc1ec93107659b9a9a8566487"  # dataset commit, 2024-04-24

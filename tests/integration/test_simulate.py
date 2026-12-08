@@ -4,11 +4,11 @@ import jax
 import numpy as np
 import pytest
 
-from deai import attacks
-from deai.data import batches, make_dataset
-from deai.runtime import STREAM_DATA, NodeRuntime, build_spec, node_key
-from deai.simulate import build_runtimes, run, simulate
-from deai.transport.memory import MemoryNetwork
+from parley import attacks
+from parley.data import batches, make_dataset
+from parley.runtime import STREAM_DATA, NodeRuntime, build_spec, node_key
+from parley.simulate import build_runtimes, run, simulate
+from parley.transport.memory import MemoryNetwork
 
 
 def _flat(t):

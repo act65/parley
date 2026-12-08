@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from deai.types import Message
+from parley.types import Message
 
 __all__ = ["Transport"]
 

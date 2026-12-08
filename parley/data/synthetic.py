@@ -22,7 +22,7 @@ from typing import Literal
 
 import numpy as np
 
-from deai.data.base import Silo
+from parley.data.base import Silo
 
 __all__ = ["Simple", "FeSimple"]
 

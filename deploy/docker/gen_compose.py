@@ -28,13 +28,13 @@ HEADER = """\
 
 def render(n: int, port: int = 5000) -> str:
     addresses = ",".join(f"node{i}:{port}" for i in range(n))
-    out = [HEADER.format(n=n), "name: deai", "", "x-node: &node",
+    out = [HEADER.format(n=n), "name: parley", "", "x-node: &node",
            "  build:",
            "    context: ../..",
            "    dockerfile: deploy/docker/Dockerfile",
            "    args:",
            "      GIT_COMMIT: ${GIT_COMMIT:-unknown}",
-           "  image: deai-node:latest",
+           "  image: parley-node:latest",
            '  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"',
            "  volumes:",
            "    - ${RESULTS_HOST_DIR:-../../results/docker}:/app/results",

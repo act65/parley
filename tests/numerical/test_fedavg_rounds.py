@@ -11,10 +11,10 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from deai.data import batches, make_dataset
-from deai.runtime import STREAM_DATA, build_spec, node_key
-from deai.simulate import build_runtimes, simulate
-from deai.transport.memory import MemoryNetwork
+from parley.data import batches, make_dataset
+from parley.runtime import STREAM_DATA, build_spec, node_key
+from parley.simulate import build_runtimes, simulate
+from parley.transport.memory import MemoryNetwork
 
 
 def _oracle(cfg, n_rounds):

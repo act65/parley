@@ -18,7 +18,7 @@ from typing import Callable, Sequence
 import jax
 import jax.numpy as jnp
 
-from deai.types import PyTree
+from parley.types import PyTree
 
 Aggregator = Callable[[Sequence[PyTree], "jax.Array | None"], PyTree]
 

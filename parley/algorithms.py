@@ -32,8 +32,8 @@ import jax
 import jax.numpy as jnp
 import optax
 
-from deai.aggregators import Aggregator, weighted_mean
-from deai.types import Message, MessageKind, NodeState, PyTree
+from parley.aggregators import Aggregator, weighted_mean
+from parley.types import Message, MessageKind, NodeState, PyTree
 
 __all__ = ["RoundContext", "Algorithm", "FedAvg", "tree_sub", "tree_add"]
 

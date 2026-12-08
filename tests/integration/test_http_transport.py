@@ -12,9 +12,9 @@ import numpy as np
 import pytest
 import requests
 
-from deai.launch import free_ports
-from deai.transport.http import HttpTransport, parse_address
-from deai.types import Message
+from parley.launch import free_ports
+from parley.transport.http import HttpTransport, parse_address
+from parley.types import Message
 
 pytestmark = pytest.mark.network
 
@@ -129,7 +129,7 @@ def test_hostile_and_disallowed_payloads_rejected(tmp_path):
     try:
         r = requests.post(url, data=pickle.dumps(Evil()), timeout=5)
         assert r.status_code == 400 and not os.path.exists(marker)
-        from deai.transport.wire import encode
+        from parley.transport.wire import encode
         r = requests.post(url, data=encode(_msg(2)), timeout=5)  # node 2 is not an allowed sender
         assert r.status_code == 403
         r = requests.post(url, data=encode(_msg(1)), timeout=5)  # claims to be the receiver itself

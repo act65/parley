@@ -3,8 +3,8 @@
 import jax
 import pytest
 
-from deai.data import make_dataset
-from deai.runtime import NodeRuntime, build_spec, init_key
+from parley.data import make_dataset
+from parley.runtime import NodeRuntime, build_spec, init_key
 
 
 def test_femnist_server_builds_without_data(make_cfg, monkeypatch, tmp_path):

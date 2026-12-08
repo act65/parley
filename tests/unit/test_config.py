@@ -5,7 +5,7 @@ import pytest
 from hydra import compose, initialize_config_dir
 from omegaconf import OmegaConf
 
-from deai.config import RunConfig
+from parley.config import RunConfig
 
 CONFIGS = str(Path(__file__).resolve().parents[2] / "configs")
 
@@ -22,7 +22,7 @@ def test_defaults_compose_and_match_dataclass_defaults():
     # the YAML and the dataclass defaults must not drift apart
     d = RunConfig()
     for section in ("trainer", "topology", "algorithm", "privacy", "attack", "delivery", "node"):
-        assert getattr(cfg, section) == getattr(d, section), f"configs/config.yaml and deai/config.py disagree on {section}"
+        assert getattr(cfg, section) == getattr(d, section), f"configs/config.yaml and parley/config.py disagree on {section}"
 
 
 def test_node_cli_contract_parses():

@@ -4,8 +4,8 @@ import jax
 import numpy as np
 import pytest
 
-from deai.transport.memory import MemoryNetwork
-from deai.types import Message
+from parley.transport.memory import MemoryNetwork
+from parley.types import Message
 
 
 def _m(sender, r):

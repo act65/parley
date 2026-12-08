@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from deai.data.base import FederatedDataset, Silo, batches
+from parley.data.base import FederatedDataset, Silo, batches
 
 __all__ = ["FederatedDataset", "Silo", "batches", "make_dataset"]
 
@@ -20,17 +20,17 @@ def make_dataset(cfg: Mapping[str, Any], n_silos: int) -> FederatedDataset:
     name = kwargs.pop("name")
     kwargs["n_silos"] = n_silos
     if name == "simple":
-        from deai.data.synthetic import Simple
+        from parley.data.synthetic import Simple
 
         return Simple(**kwargs)
     if name == "fesimple":
-        from deai.data.synthetic import FeSimple
+        from parley.data.synthetic import FeSimple
 
         if "std_range" in kwargs:
             kwargs["std_range"] = tuple(kwargs["std_range"])
         return FeSimple(**kwargs)
     if name == "femnist":
-        from deai.data.femnist import FemnistDataset
+        from parley.data.femnist import FemnistDataset
 
         return FemnistDataset(**kwargs)
     raise ValueError(f"unknown dataset {name!r}; expected simple, fesimple or femnist")

@@ -20,7 +20,7 @@ variable "zone" {
 variable "name_prefix" {
   description = "Prefix for every resource name. Change it to run two deployments in one project."
   type        = string
-  default     = "deai"
+  default     = "parley"
 
   validation {
     condition     = can(regex("^[a-z][a-z0-9-]{0,19}$", var.name_prefix))

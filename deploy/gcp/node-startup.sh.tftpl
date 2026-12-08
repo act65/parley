@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Startup script for deai node ${node_id}, rendered by Terraform (deploy/gcp/node-startup.sh.tftpl).
+# Startup script for parley node ${node_id}, rendered by Terraform (deploy/gcp/node-startup.sh.tftpl).
 # Installs the repo at a fixed git ref, optionally fetches FEMNIST, runs one node,
 # uploads node-<id>.json + log + status to GCS, then powers the VM off.
-# Output goes to /var/log/deai-node.log and to the serial console / Cloud Logging.
+# Output goes to /var/log/parley-node.log and to the serial console / Cloud Logging.
 set -uo pipefail
 
 # --- Rendered configuration ---------------------------------------------------
@@ -22,11 +22,11 @@ SHUTDOWN_WHEN_DONE=${shutdown_when_done}
 EXTRA_OVERRIDES=(${extra_overrides})
 
 # --- Paths --------------------------------------------------------------------
-BASE=/opt/deai
+BASE=/opt/parley
 REPO_DIR=$BASE/repo
 RESULTS_DIR=$BASE/results
-LOG=/var/log/deai-node.log
-DONE_MARKER=/var/lib/deai/done
+LOG=/var/log/parley-node.log
+DONE_MARKER=/var/lib/parley/done
 export FEMNIST_DIR=$BASE/data/femnist
 export UV_CACHE_DIR=$BASE/uv-cache
 export UV_PYTHON_INSTALL_DIR=$BASE/python
@@ -36,11 +36,11 @@ export HOME=/root
 # The script reruns on every boot. After one complete attempt, do nothing, so that
 # a VM restarted for debugging stays up and the run is not silently repeated.
 if [[ -f $DONE_MARKER ]]; then
-  echo "deai: $DONE_MARKER exists; node already ran. Not re-running, not powering off."
+  echo "parley: $DONE_MARKER exists; node already ran. Not re-running, not powering off."
   exit 0
 fi
 
-log() { echo "deai [$(date -u +%FT%TZ)] $*"; }
+log() { echo "parley [$(date -u +%FT%TZ)] $*"; }
 
 install_and_run() {
   set -e
@@ -84,7 +84,7 @@ install_and_run() {
   fi
 
   local cmd=(
-    .venv/bin/python -m deai.node
+    .venv/bin/python -m parley.node
     "node.id=$NODE_ID"
     "node.addresses=[$NODE_ADDRESSES]"
     "topology.name=$TOPOLOGY"

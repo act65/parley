@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from deai.launch import launch_local
+from parley.launch import launch_local
 
 
 def main(argv: list[str] | None = None) -> int:

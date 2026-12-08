@@ -1,4 +1,4 @@
-# Heterogeneous synthetic regression (deai.data.synthetic.FeSimple). No download needed.
+# Heterogeneous synthetic regression (parley.data.synthetic.FeSimple). No download needed.
 # n_silos is set from the topology (number of data-holding nodes).
 name: fesimple
 n_components: 3

@@ -19,7 +19,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from deai.privacy import (
+from parley.privacy import (
     clip_by_global_norm,
     epsilon,
     epsilon_closed_form,

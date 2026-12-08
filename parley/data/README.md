@@ -1,4 +1,4 @@
-# deai.data
+# parley.data
 
 ## FEMNIST
 

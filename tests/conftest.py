@@ -7,7 +7,7 @@ import copy
 import jax
 import pytest
 
-from deai.config import RunConfig
+from parley.config import RunConfig
 
 SMALL = {
     "seed": 0,

@@ -27,8 +27,8 @@ import requests
 from flask import Flask, Response, request
 from werkzeug.serving import make_server
 
-from deai.transport.wire import WireError, decode, encode
-from deai.types import Message, PyTree
+from parley.transport.wire import WireError, decode, encode
+from parley.types import Message, PyTree
 
 __all__ = ["HttpTransport", "parse_address"]
 
@@ -76,7 +76,7 @@ class HttpTransport:
         self._session = requests.Session()
 
         n_params = sum(int(np.asarray(x).size) for x in jax.tree.leaves(template))
-        app = Flask(f"deai-node-{node_id}")
+        app = Flask(f"parley-node-{node_id}")
         app.config["MAX_CONTENT_LENGTH"] = 16 * n_params + (1 << 20)
         app.add_url_rule("/message", "message", self._receive, methods=["POST"])
         app.add_url_rule("/health", "health", lambda: {"node": self.node_id, "status": "ok"})
