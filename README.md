@@ -39,6 +39,25 @@ node writes `node-<id>.json` (per-round metrics, config, `run_provenance()`) and
 Options live in `configs/config.yaml` (typed and documented in `parley/config.py`); any key can be
 overridden on the command line, e.g. `privacy.enabled=true`, `local_steps=10`, `data=femnist model=cnn`.
 
+### Gossip (no server)
+
+`algorithm.name=gossip` runs decentralised SGD (D-PSGD): every node holds data, trains locally,
+sends its parameters to its graph neighbours and averages what it receives with
+Metropolis-Hastings weights. Topologies: `ring`, `complete`, `random_regular` (`topology.degree`);
+`star` is refused (it has a data-less server; use FedAvg there). Details and design decisions
+(missing messages, optimiser state, why no deltas) are in `parley/gossip.py`.
+
+```bash
+uv run python -m parley.simulate algorithm.name=gossip topology.name=ring topology.n_nodes=8 n_rounds=20
+uv run python -m parley.simulate algorithm.name=gossip topology.name=random_regular topology.degree=3 \
+    topology.n_nodes=8 delivery.drop_prob=0.2 delivery.max_delay=2        # simulated asynchrony
+uv run python scripts/launch_local.py --n-nodes 4 --results-dir results/gossip -- \
+    algorithm.name=gossip topology.name=ring n_rounds=20                   # 4 HTTP processes
+```
+
+The comparison with star FedAvg on FEMNIST (accuracy, consensus distance, bytes per round) is in
+`experiments/gossip/`.
+
 FEMNIST: `python scripts/get_femnist.py` (see `parley/data/README.md`), then `data=femnist model=cnn`.
 For docker, the repo's `data/` directory is mounted read-only; set `DATA=femnist MODEL=cnn`.
 

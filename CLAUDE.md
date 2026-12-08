@@ -28,6 +28,7 @@ parley/
   types.py        Message (payload pytree + sender, round, n_samples, kind), NodeState
   aggregators.py  aggregate(updates, weights) -> pytree: mean, weighted_mean; AGGREGATORS registry
   algorithms.py   Algorithm protocol, RoundContext, FedAvg (pure: outgoing, merge)
+  gossip.py       Gossip (D-PSGD: params mixed with MH weights, no server), consensus_distance
   attacks.py      attack(key, message_var, AttackContext) -> message_var; ATTACKS registry ("none")
   topology.py     Topology (adjacency, servers); star / ring / complete / random_regular; MH mixing weights
   privacy.py      clip-then-noise Gaussian mechanism + RDP accountant; what the guarantee covers
@@ -82,14 +83,25 @@ merge(state: NodeState, messages: Sequence[Message], ctx: RoundContext) -> NodeS
 out_neighbours, mixing_weights)`; `mixing_weights` is the node's row of the Metropolis-Hastings
 matrix over {self} + in-neighbours (dict id -> weight; empty for non-symmetric graphs) — the R3 hook.
 `NodeState(params, opt_state, outer_opt_state, anchor, extras=None)`; `extras` is free for extensions.
-Register a new algorithm in `runtime.build_algorithm` (it currently accepts only `fedavg` and
-requires `topology.name=star`; gossip will relax that).
+Register a new algorithm in `runtime.build_algorithm` (`fedavg` requires `topology.name=star`;
+`gossip` accepts any symmetric topology except star).
 
 **FedAvg** (`FedAvg(aggregator=weighted_mean, outer_optimizer=optax.sgd(1.0), client_message="delta",
 weighted=True)`). Server merge: each message -> delta vs server params, `aggregator(deltas, weights)`
 with weights = senders' `n_samples` (if `weighted`), pseudo-gradient `-aggregate` through
 `outer_optimizer` (state in `NodeState.outer_opt_state`, persists across rounds; R5). Default
 reproduces plain FedAvg (tested). Client merge: adopt the newest "params" message, else keep own.
+
+**Gossip (`gossip.py`, R3; `algorithm.name=gossip`).** D-PSGD (Lian et al. 2017): every node
+holds data; round = K local steps -> send params to out-neighbours -> `x_i <- x_i + sum_{j received}
+W_ij (x_j - x_i)`, W = `ctx.mixing_weights` (MH). Decisions: the weight of a missing neighbour stays
+on self (not renormalised), so the network mean is preserved exactly under symmetric drops and a
+one-way delivery shifts it by exactly `W_ij (x_j - x_i) / n`; of several messages from one sender
+the newest is mixed, stale ones with full weight; inner `opt_state` persists across rounds, never
+sent or mixed; `outer_opt_state` unused. Params only (no deltas: a receiver cannot rebuild a
+gossip neighbour's params from a delta), so `privacy.enabled` is refused; `client_message`,
+aggregator and outer optimiser are ignored. Star refused (data-less server; use `complete`).
+On a complete graph one round is exact unweighted averaging. Experiment: `experiments/gossip/`.
 
 **Aggregator (`aggregators.py`, R4).** `aggregate(updates: Sequence[pytree], weights: jax.Array | None) -> pytree`;
 register in `AGGREGATORS`; config `algorithm.aggregator` + `algorithm.aggregator_kwargs`.
@@ -110,7 +122,7 @@ message delayed U{0..max_delay} rounds) and `delivery.drop_prob`, drawn from
 `fold_in(key, sender, receiver, round)`; key = `delivery_key(seed)`.
 
 **Node CLI (`node.py`; deploy/docker and deploy/gcp depend on it).**
-`python -m parley.node node.id=<int> 'node.addresses=[host:port,...]' topology.name=<star|ring|complete> [n_rounds=..] [results_dir=..] [data=synthetic|femnist] [model=mlp|cnn] [...]`.
+`python -m parley.node node.id=<int> 'node.addresses=[host:port,...]' topology.name=<star|ring|complete|random_regular> [algorithm.name=gossip] [n_rounds=..] [results_dir=..] [data=synthetic|femnist] [model=mlp|cnn] [...]`.
 Addresses list ALL nodes in id order; binds `node.bind_host` (0.0.0.0) on its own port; star node 0
 is the server and does not need the dataset (central eval skipped and recorded if absent).
 Sync rounds: waits `node.round_timeout` s for in-neighbours, then marks missing peers dead (not
@@ -183,6 +195,9 @@ Removed modules (recover from 4986179): `comms.py`, `serial.py`, `worker.py`, `d
   delta is relative to that. Alternative: skip the round. Matters for R6.
 - Byzantine nodes can lie about `n_samples` (sent in clear, used as the weight). R4 may want to cap
   or ignore weights.
+- Gossip with delays mixes stale params with full weight (convex, reaches consensus, mean drifts).
+  Alternatives: down-weight by staleness, or a push-sum / gradient-tracking variant (exact under
+  asymmetric drops and heterogeneity). Gossip under DP would need noise on params (not deltas).
 - The HTTP node runs sync rounds only; real asynchrony over HTTP (merge whatever arrived, no wait)
   is not implemented. Deadlines are in config.
 

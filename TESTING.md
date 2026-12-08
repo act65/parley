@@ -60,6 +60,15 @@ run by the author: devbox has no docker).
 | synthetic data fixed across calls (legacy re-sampled each epoch), held-out disjoint | `unit/test_data_synthetic.py` |
 | jitted local update == manual SGD; no retrace with new data | `unit/test_models_trainer.py` |
 | MH mixing weights doubly stochastic, gossip converges to the mean (control: naive weights do not) | `numerical/test_mixing.py` |
+| gossip merge = sum_j W_ij x_j; missing weight on self; newest message per sender; opt_state untouched; star / privacy refused | `unit/test_gossip.py` |
+| gossip, no local steps: network mean preserved to 1e-12 (ring, random-regular, complete, irregular path); control: row-stochastic weights drift | `numerical/test_gossip_mixing.py::test_pure_averaging_*`, `::test_control_row_stochastic_*` |
+| disagreement contracts at lambda_2 = 2nd-largest \|eig(W)\| (numpy oracle): bound every round, asymptotic rate, exact on an eigenvector; complete graph: one round | `numerical/test_gossip_mixing.py::test_disagreement_*`, `::test_eigenvector_*`, `::test_complete_graph_*` |
+| D-PSGD on a heterogeneous quadratic -> closed-form fixed point, mean within O(eta) of the global optimum (not mean of local optima); control: no communication -> local optima | `numerical/test_gossip_mixing.py::test_dpsgd_*`, `::test_control_no_communication_*` |
+| complete-graph gossip == unweighted FedAvg aggregate (not weighted) | `numerical/test_gossip_mixing.py::test_complete_graph_gossip_equals_*`, `integration/test_gossip_simulate.py::test_sync_gossip_matches_dpsgd_oracle[complete-None]` |
+| drops: symmetric drops preserve the mean exactly; one-way delivery j->i shifts it by exactly W_ij (x_j - x_i)/n (pure and through the simulator's drop log); renormalising would drift (control); updates stay in the convex hull | `numerical/test_gossip_mixing.py::test_symmetric_drops_*`, `::test_one_way_*`, `::test_control_renormalising_*`, `::test_updates_stay_*`, `integration/test_gossip_simulate.py::test_dropped_*` |
+| simulated sync D-PSGD == hand-written oracle (K SGD steps + W mixing) on ring and complete, with momentum persisting across rounds | `integration/test_gossip_simulate.py::test_sync_gossip_matches_dpsgd_oracle` |
+| delays + drops: stale params mixed, consensus still reached, values stay in the hull | `integration/test_gossip_simulate.py::test_delays_and_drops_*` |
+| HTTP gossip ring (4 processes, staggered starts) == simulator; each node hears exactly its 2 neighbours | `integration/test_gossip_nodes.py` |
 
 What was measured rather than assumed, for the learning test: with the legacy *linear* target a
 single silo extrapolates and beats FedAvg, and at Dirichlet alpha=0.1 one seed in five gave
