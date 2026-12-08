@@ -60,6 +60,17 @@ run by the author: devbox has no docker).
 | synthetic data fixed across calls (legacy re-sampled each epoch), held-out disjoint | `unit/test_data_synthetic.py` |
 | jitted local update == manual SGD; no retrace with new data | `unit/test_models_trainer.py` |
 | MH mixing weights doubly stochastic, gossip converges to the mean (control: naive weights do not) | `numerical/test_mixing.py` |
+| robust aggregators: permutation invariant, identical inputs -> that input, jit == eager, global (not per-leaf) L2 on pytrees, weights ignored | `unit/test_robust_contracts.py` |
+| within its breakdown point (median k<n/2, trimmed mean k<=b, Krum k<=f, geometric median k<n/2) the output stays inside a stated M-independent bound as outliers grow to 1e6 (coordinate range / an honest input / Minsker's C_alpha); control: the mean moves ~kM/n | `numerical/test_robust_aggregators.py::test_bounded_within_breakdown_point_while_mean_diverges` |
+| one clustered outlier past the breakdown point (median 6/11, trimmed b+1, Krum n-f-1, geometric median 6/11) and the rule follows the outliers | `numerical/test_robust_aggregators.py::test_breaks_just_beyond_breakdown_point` |
+| centred clipping: norm(out - centre) <= n_iter tau; fixed point bounded and M-independent for k<n/2 (bound derived in the test); drifts at (2k-n) tau/n per step for k>n/2 | `numerical/test_robust_aggregators.py::test_centered_clipping_*` |
+| trimmed mean, median, Krum scores / Multi-Krum vs brute-force references; Weiszfeld vs grid-search geometric median in 2-D (incl. optimum at a data point) | `numerical/test_robust_aggregators.py` |
+| Krum returns an honest input (Multi-Krum m=n-f: exactly the honest mean) when honest updates cluster, for far, colluding-near and IPM-like Byzantines | `numerical/test_robust_aggregators.py::test_krum_picks_an_honest_update_when_honest_are_clustered` |
+| a lying n_samples (1e9) hijacks weighted_mean, in the aggregator and in the simulator; the median ignores it | `numerical/...::test_lying_n_samples_hijacks_weighted_mean`, `integration/test_robust_simulate.py::test_n_samples_lie_*` |
+| attacks: sign flip / scaling exact; Gaussian std, independence of payload, fresh per key and per leaf; ALIE = mu - z sigma (inside the z-sigma band), default z = Baruch z_max; IPM = -eps mu | `unit/test_attacks.py` |
+| omniscient attacks see exactly the honest payloads of the same round; honest messages unchanged by the two-phase order; refused on the HTTP call path | `integration/test_robust_simulate.py` |
+| centred-clipping centre persists in NodeState.extras = previous aggregate | `integration/test_robust_simulate.py::test_centered_clipping_state_is_the_previous_aggregate` |
+| f=2 of 7 under sign flip x4 / scaling x50: median and trimmed mean within 1.5x of no-attack MSE; plain FedAvg diverges (control) | `integration/test_robust_simulate.py::test_robust_rules_stay_near_no_attack_while_fedavg_degrades` (slow) |
 
 What was measured rather than assumed, for the learning test: with the legacy *linear* target a
 single silo extrapolates and beats FedAvg, and at Dirichlet alpha=0.1 one seed in five gave
@@ -90,3 +101,38 @@ re-create from this table).
 
 A test bug found this way: the noise-freshness test first used a 41-parameter model, where a
 null correlation of 0.29 is within 2 standard errors. It now uses ~640 parameters and a 5 se bound.
+
+## Mutation check, R4 robust aggregation and attacks (2026-12-08)
+
+Each mutation applied alone to a copy; the R4 tests plus `test_aggregators.py` / `test_simulate.py`
+run against it (`-m "not slow"`). Script kept out of the repo; re-create from this table.
+
+| mutation | killed by |
+|---|---|
+| median is the mean | `test_robust_aggregators::test_bounded_within_breakdown_point_while_mean_diverges[median-*]` |
+| trimmed mean keeps one extra top value | `...::test_bounded_within_breakdown_point_while_mean_diverges[trimmed_mean_b3-clustered]` |
+| Krum scores over all neighbours (not n-f-2) | `...::test_krum_matches_bruteforce` |
+| Krum counts itself as a neighbour | `...::test_krum_survives_k_between_f_and_n_minus_f_minus_2` |
+| Krum picks the worst score | `...::test_bounded_within_breakdown_point_while_mean_diverges[krum_f4-*]` |
+| Weiszfeld weights 1/d^2 | `...::test_weiszfeld_matches_bruteforce_geometric_median_2d` |
+| Weiszfeld never iterates (returns the mean) | `...::test_bounded_within_breakdown_point_while_mean_diverges[geometric_median-*]` |
+| RFA's smoothed step 1/max(nu, d) instead of Vardi-Zhang (the shipped code before fc233e9) | `...::test_weiszfeld_matches_bruteforce_geometric_median_2d[points4]` (an input at the start point) |
+| clipping ignores the centre | `test_robust_contracts::test_centered_clipping_matches_numpy_loop` |
+| clipping never clips | `test_robust_contracts::test_per_leaf_clipping_would_differ_on_this_fixture` (and others) |
+| centre not stored in `NodeState.extras` | `test_robust_contracts::test_aggregate_with_state_threads_the_centre_through_extras` |
+| a robust rule uses the weights (median -> weighted_mean) | `test_robust_simulate::test_n_samples_lie_reaches_the_server_and_hijacks_weighted_fedavg` |
+| ALIE with sample std (ddof=1) / plus instead of minus | `test_attacks::test_alie_is_mean_minus_z_std_per_coordinate` |
+| ALIE z_max off by one in s | `test_attacks::test_alie_default_z_is_baruch_z_max` |
+| IPM sign | `test_attacks::test_ipm_is_negative_inner_product_with_honest_mean` |
+| Gaussian attack reuses one key per leaf | `test_attacks::test_gaussian_draws_each_leaf_independently` |
+| `report_n_samples` ignored by the runtime | `test_robust_simulate::test_n_samples_lie_reaches_the_server_and_hijacks_weighted_fedavg` |
+| omniscient view not reset per round (stale honest payloads) | `test_robust_simulate::test_omniscient_alie_sees_exactly_the_honest_payloads_of_the_round` |
+
+Survivors: "Byzantine payloads included in the honest list" is an equivalent mutant (with an
+omniscient attack the Byzantine nodes do not send in the first phase, so nothing is added);
+"Vardi-Zhang step replaced by the plain Weiszfeld step that skips coinciding inputs" also escapes
+the data point and converges, so no fixture separates it within 500 iterations.
+
+The FEMNIST grid found the bug fixed in fc233e9: under ALIE with z = 0 (f = 1 of 10) the attacker
+sends the honest mean, which is where Weiszfeld starts, and the smoothed step stayed there.
+

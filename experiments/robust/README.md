@@ -44,14 +44,15 @@ to say anything), or the no-attack mean not learning.
 ```bash
 export FEMNIST_DIR=$HOME/data/femnist                     # python scripts/get_femnist.py
 uv run python experiments/robust/run.py --pilot           # honest |delta| per round, timing
-uv run python experiments/robust/run.py                   # the grid; resumes (skips existing cells)
+PARLEY_GIT_COMMIT=<sha> uv run python experiments/robust/run.py   # the grid; resumes (skips existing cells)
 uv run --with matplotlib python experiments/robust/plot.py
 ```
 
 `run.py` writes one JSON per cell to `results/femnist/` (`<aggregator>__<attack>__f<n>__s<seed>.json`:
 config, accuracy every 5 rounds, wall time, `run_provenance()`). `plot.py` writes
 `results/femnist/robust_accuracy.png`, `SUMMARY.md` (median [min, max] over seeds per cell) and
-`summary.json`. matplotlib is not a project dependency, hence `--with`.
+`summary.json`. matplotlib is not a project dependency, hence `--with`. `PARLEY_GIT_COMMIT` stamps
+the commit into the provenance where the code was copied without `.git` (as `vm-run` does).
 
 ## Results
 

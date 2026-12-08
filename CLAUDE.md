@@ -70,7 +70,9 @@ messages move. `tests/integration/test_nodes.py` checks they give the same param
 - data-less node (star server): receive -> `merge(r, messages)` -> `outgoing(r)` -> send.
 - `outgoing`: `payload, kind = algorithm.outgoing(state, ctx)`; if `privacy.enabled` and node has
   data: `payload = gaussian_mechanism(k_noise(i, r), payload, C, sigma)` (requires kind "delta");
-  if `i in attack.byzantine`: `payload = attack(k_attack(i, r), payload, AttackContext)`;
+  if `i in attack.byzantine`: `payload = attack(k_attack(i, r), payload, AttackContext)` and
+  `n_samples = attack.report_n_samples` if set (R4); in the simulator, with an omniscient attack,
+  Byzantine data nodes send after the honest ones and get their payloads in `AttackContext.honest`;
   ONE `Message` is sent to every out-neighbour. `merge` sorts messages by (sender, round).
 - Keys: init params `init_key(seed)` shared by all nodes; per node
   `node_key(seed, i, STREAM_DATA | STREAM_NOISE | STREAM_ATTACK)`, folded with the round.
