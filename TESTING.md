@@ -97,5 +97,19 @@ re-create from this table).
 | drop probability ignored | `test_memory_transport::test_drop_rate_and_delay_distribution` |
 | unweighted FedAvg by default | `test_fedavg_rounds::test_sync_star_fedavg_matches_oracle` |
 
+Gossip (2026-12-08, `parley/gossip.py`, 9 mutations, all killed; run on the three gossip test files):
+
+| mutation | killed by |
+|---|---|
+| renormalise over the messages that arrived (instead of missing weight on self) | `test_gossip::test_missing_neighbour_weight_goes_to_self`, `test_gossip_mixing::test_symmetric_drops_*`, `::test_one_way_*`, `test_gossip_simulate::test_dropped_*` |
+| self weight W_ii only (missing weight lost: rows no longer sum to 1) | the above + `test_gossip_mixing::test_updates_stay_in_convex_hull_under_drops`, `test_gossip_simulate::test_delays_*` |
+| oldest message per sender instead of newest | `test_gossip::test_newest_message_per_sender_supersedes_older` (only; the delay test cannot see it) |
+| uniform 1/(deg+1) weights instead of `ctx.mixing_weights` | `test_gossip_mixing::test_pure_averaging_preserves_mean_exactly[path5]`, `test_gossip::test_full_merge_is_weighted_mix` |
+| weights paired with the wrong senders | `test_gossip::test_full_merge_is_weighted_mix` |
+| own term uses the round-start anchor | `test_gossip_simulate::test_sync_gossip_matches_dpsgd_oracle` |
+| outgoing sends the anchor (pre-local-step params) | `test_gossip_simulate::test_sync_gossip_matches_dpsgd_oracle` |
+| inner optimiser state reset at merge | `test_gossip_simulate::test_sync_gossip_matches_dpsgd_oracle[ring-0.9]`, `test_gossip::test_merge_does_not_touch_*` |
+| zero messages zero the params | `test_gossip::test_zero_messages_keep_state`, drop tests |
+
 A test bug found this way: the noise-freshness test first used a 41-parameter model, where a
 null correlation of 0.29 is within 2 standard errors. It now uses ~640 parameters and a 5 se bound.
