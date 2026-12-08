@@ -147,7 +147,11 @@ def test_close_releases_port_and_threads_are_daemons():
     port = a.port
     a.close(), b.close()
     a.close()  # idempotent
-    s = socket.socket()
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.bind(("127.0.0.1", port))
-    s.close()
+    # Our listening socket is closed and nothing accepts on the port any more. (Re-binding the port
+    # here is NOT a reliable check: on a busy host another process's outgoing connection can take
+    # the freed ephemeral port as its source port between close() and bind(); seen on devbox
+    # 2026-12-08 in 32/200 trials while bare werkzeug and this transport released correctly.)
+    assert a._server.socket.fileno() == -1, "close() must close the listening socket"
+    assert not a._thread.is_alive(), "close() must stop the server thread"
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()

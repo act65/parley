@@ -1,0 +1,119 @@
+{
+ "aggregator": "median",
+ "attack": "scaling",
+ "n_byzantine": 2,
+ "seed": 0,
+ "final_accuracy": 0.25488414342216015,
+ "finite_params": true,
+ "curve": [
+  {
+   "round": 4,
+   "accuracy": 0.052476147295520394,
+   "loss": 3.665533507753101
+  },
+  {
+   "round": 9,
+   "accuracy": 0.1326669699925826,
+   "loss": 3.61202247821976
+  },
+  {
+   "round": 14,
+   "accuracy": 0.07587460261252943,
+   "loss": 3.5647624325394793
+  },
+  {
+   "round": 19,
+   "accuracy": 0.25488414342216015,
+   "loss": 3.446201277125808
+  }
+ ],
+ "wall_s": 6.47,
+ "config": {
+  "seed": 0,
+  "n_rounds": 20,
+  "local_steps": 10,
+  "batch_size": 32,
+  "eval_every": 5,
+  "results_dir": "results/",
+  "data": {
+   "name": "femnist",
+   "max_writers": 200,
+   "seed": 0,
+   "test_fraction": 0.2,
+   "min_samples_per_writer": 10
+  },
+  "model": {
+   "name": "mlp",
+   "depth": 2,
+   "width": 128
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.05,
+   "momentum": null
+  },
+  "topology": {
+   "name": "star",
+   "n_nodes": 11,
+   "degree": 2,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "fedavg",
+   "client_message": "delta",
+   "aggregator": "median",
+   "aggregator_kwargs": {},
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "sgd",
+    "learning_rate": 1.0,
+    "momentum": null
+   }
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "scaling",
+   "byzantine": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "factor": 10.0
+   }
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 0.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T19:54:40+00:00",
+  "commit": "ea8f8ce8630bbf5d799aa5dccef01240d6ed4de4",
+  "commit_short": "ea8f8ce",
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.11.18",
+  "jax": "0.10.2",
+  "flax": "0.12.8",
+  "host": "devbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "(default)",
+  "commit_source": "env:PARLEY_GIT_COMMIT"
+ }
+}

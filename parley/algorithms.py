@@ -36,7 +36,7 @@ import jax
 import jax.numpy as jnp
 import optax
 
-from parley.aggregators import Aggregator, weighted_mean
+from parley.aggregators import Aggregator, aggregate_with_state, weighted_mean
 from parley.outer import constant, outer_apply
 from parley.types import Message, MessageKind, NodeState, PyTree
 
@@ -136,7 +136,7 @@ class FedAvg:
         if any(f != 1.0 for f in factors):
             deltas = [jax.tree.map(lambda x, f=f: x * jnp.asarray(f, x.dtype), d) for d, f in zip(deltas, factors)]
         weights = jnp.asarray([m.n_samples for m in messages], jnp.float32) if self.weighted else None
-        aggregate = self.aggregator(deltas, weights)
+        aggregate, extras = aggregate_with_state(self.aggregator, deltas, weights, state.extras)  # R4: stateful rules
         pseudo_grad = jax.tree.map(jnp.negative, aggregate)
         params, outer = outer_apply(self.outer_optimizer, state.params, pseudo_grad, state.outer_opt_state)
-        return state.replace(params=params, outer_opt_state=outer)
+        return state.replace(params=params, outer_opt_state=outer, extras=extras)

@@ -7,7 +7,8 @@
 Each round r: the network clock is set to r; every data-holding node runs ``local_phase`` and
 sends; every data-less node drains, merges and sends; every data-holding node drains and merges
 (the order of ``runtime.py``). With ``max_delay=0, drop_prob=0`` this is synchronous and gives
-the same parameters as the HTTP nodes; otherwise messages arrive late (stale) or never (R6).
+the same parameters as the HTTP nodes (omniscient attacks, R4: Byzantine data nodes send after
+the honest ones and receive their payloads; ``attacks.py``); otherwise messages arrive late (stale) or never (R6).
 
 ``SimulationResult.history[r][i]`` is node i's metrics dict for round r (train loss, messages
 received, staleness, and evaluation metrics on evaluation rounds).
@@ -19,11 +20,12 @@ from typing import Any, Sequence
 
 import jax
 
+from parley.attacks import is_omniscient
 from parley.config import RunConfig
 from parley.data import FederatedDataset, make_dataset
 from parley.runtime import NodeRuntime, RunSpec, build_spec
 from parley.transport.memory import MemoryNetwork
-from parley.types import NodeState
+from parley.types import Message, NodeState
 
 __all__ = ["SimulationResult", "simulate", "run", "build_runtimes", "delivery_key"]
 
@@ -54,17 +56,29 @@ def simulate(
     later = [rt for rt in runtimes if not rt.sends_first]
     history: list[list[dict[str, Any]]] = []
 
-    def send(rt: NodeRuntime, r: int) -> None:
-        msg = rt.outgoing(r)
+    # Omniscient attacks (R4): Byzantine data nodes send after the honest ones and see their payloads.
+    omniscient = bool(runtimes) and is_omniscient(runtimes[0].spec.attack)
+
+    def send(rt: NodeRuntime, r: int, honest=None) -> Message:
+        msg = rt.outgoing(r, honest)
         for j in rt.out_neighbours:
             transports[rt.node_id].send(j, msg)
+        return msg
 
     for r in range(n_rounds):
         network.clock = r
         row: list[dict[str, Any]] = [{"round": r} for _ in runtimes]
+        honest = []
         for rt in first:
             row[rt.node_id].update(rt.local_phase(r))
-            send(rt, r)
+            if not (omniscient and rt.byzantine):
+                msg = send(rt, r)
+                if not rt.byzantine:
+                    honest.append(msg.payload)
+        if omniscient:
+            for rt in first:
+                if rt.byzantine:
+                    send(rt, r, tuple(honest))
         for rt in later:
             row[rt.node_id].update(rt.merge(r, transports[rt.node_id].drain()))
             send(rt, r)

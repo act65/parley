@@ -29,6 +29,7 @@ dev = [
     "pytest-mock",
     "pytest-xdist",
     "pytest-timeout",
+    "matplotlib",
 ]
 
 [tool.setuptools.packages.find]

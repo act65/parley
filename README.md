@@ -79,6 +79,25 @@ uv run python -m parley.simulate delivery.max_delay=3 algorithm.staleness.name=p
 The default (outer SGD, lr 1, constant staleness weight) is plain FedAvg. Clients keep their
 inner optimiser state across rounds (`algorithm.inner_state=keep`, as in DiLoCo; `reset` re-inits
 it each round). Results on FEMNIST: `experiments/outer/`.
+## Byzantine robustness (aggregators and attacks)
+
+Robust server-side aggregation for star FedAvg, and attacks to test it against, all set from config:
+
+```bash
+# 10 clients, clients 1-3 send sign-flipped updates; the server takes the coordinate-wise median
+uv run python -m parley.simulate topology.n_nodes=11 algorithm.aggregator=median \
+    attack.name=sign_flip 'attack.byzantine=[1,2,3]'
+```
+
+Aggregators (`algorithm.aggregator`, options in `algorithm.aggregator_kwargs`): `weighted_mean`
+(default, plain FedAvg), `mean`, `median`, `trimmed_mean` (`trim`), `krum` (`f`, `m` for Multi-Krum),
+`geometric_median` (Weiszfeld with the Vardi-Zhang step), `centered_clipping` (`tau`, `n_iter`; keeps the previous
+aggregate as its centre). Attacks (`attack.name`, `attack.kwargs`): `sign_flip`, `scaling`,
+`gaussian`, `alie`, `ipm`; any of them can also lie about the sample count with
+`attack.kwargs.report_n_samples=1e6`, which hijacks `weighted_mean`. Robust aggregators ignore
+the reported counts. `alie` and `ipm` see the honest updates of the round, so they run in the
+simulator only. Details and breakdown points: `parley/aggregators.py`, `parley/attacks.py`;
+experiment and figure: `experiments/robust/`.
 
 ## Layout
 
