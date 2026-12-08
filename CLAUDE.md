@@ -1,10 +1,12 @@
 # CLAUDE.md
 
 Federated and decentralised learning in JAX, with nodes that talk over plain HTTP.
-Package name `deai` is a placeholder until the project is renamed (do not rename it yourself).
+Package name `deai` is a placeholder; the project will be renamed `parley` (do not rename it yourself).
 
 Status: being brought into shape for a public GitHub release, a blog post and a CV entry
-(started 2026-12-08). The 2025 prototype is the first commit; see "Known defects" for what it got wrong.
+(started 2026-12-08). The 2025 prototype is commit 4986179; the core refactor (architecture below,
+all listed defects fixed) landed 2026-12-08. Next: gossip (R3), robust aggregation + attacks (R4),
+outer optimisers for stale/noisy communication (R5), the FEMNIST demo and figures.
 
 ## Goal (what "done" looks like)
 
@@ -13,81 +15,180 @@ Status: being brought into shape for a public GitHub release, a blog post and a 
 3. Three extensions: **gossip** (true decentralisation, no server), **robust aggregation** (with attacks
    to defend against), and an **outer optimiser** suited to infrequent, noisy, possibly-stale communication.
 4. The same algorithm code runs (a) in-process for experiments/tests and (b) as separate processes over
-   HTTP: locally, in docker-compose, and on GCP via Terraform.
+   HTTP: locally, in docker-compose (the primary way others reproduce results), and on GCP via Terraform.
 
 Out of scope: blockchain, ZK proofs, LLMs, gRPC, multi-GPU / pmap, model parallelism.
 
-## Architecture (target)
+## Architecture (as built)
 
 The central design rule: **algorithms are pure functions; transport is separate.**
 
 ```
 deai/
-  types.py        NodeState, Message (frozen pytrees / dataclasses)
-  aggregators.py  pure fns: list[pytree] (+ weights) -> pytree. mean, weighted mean, (robust ones later)
-  algorithms.py   FedAvg etc.: what a node sends, how it merges what it receives. Pure, jit-able.
-  topology.py     graphs (star, ring, complete, random-regular...) -> neighbours + mixing weights
-  privacy.py      clip-then-noise Gaussian mechanism on update L2 norm + privacy accountant
-  data/           datasets yield per-silo train AND held-out test splits; femnist.py, synthetic.py
-  models/         flax networks + loss/metric
-  trainer.py      local optimisation (optax), jit-ed step taking data as arguments
+  types.py        Message (payload pytree + sender, round, n_samples, kind), NodeState
+  aggregators.py  aggregate(updates, weights) -> pytree: mean, weighted_mean; AGGREGATORS registry
+  algorithms.py   Algorithm protocol, RoundContext, FedAvg (pure: outgoing, merge)
+  attacks.py      attack(key, message_var, AttackContext) -> message_var; ATTACKS registry ("none")
+  topology.py     Topology (adjacency, servers); star / ring / complete / random_regular; MH mixing weights
+  privacy.py      clip-then-noise Gaussian mechanism + RDP accountant; what the guarantee covers
+  config.py       RunConfig frozen dataclasses; strict from_mapping (unknown keys raise)
+  runtime.py      build_spec(cfg) -> RunSpec; NodeRuntime = one node's round protocol (shared!)
+  data/           base.py protocol (Silo, FederatedDataset, batches); synthetic.py (Simple, FeSimple);
+                  femnist.py (FemnistDataset); make_dataset(cfg, n_silos)
+  models/         MLP, CNN (flax linen), Model (init/apply/loss/metrics), make_model
+  trainer.py      Trainer.local_update: K optax steps in one jit (lax.scan), data as arguments
   transport/
-    base.py       Transport protocol: send(peer_id, Message), drain() -> list[Message]
-    memory.py     in-process, deterministic; used by the simulator and tests
-    http.py       Flask server + requests client; msgpack (flax.serialization) on the wire. NEVER pickle.
-  simulate.py     in-process round loop over N nodes using memory transport. Deterministic given a key.
-                  Supports sync rounds and simulated asynchrony (delays / staleness / dropped messages).
-  node.py         `python -m deai.node <hydra overrides>`: one node as its own process over HTTP.
-                  Peers given as a list of `host:port` (+ node ids). Exits cleanly after n rounds.
-configs/          hydra
-scripts/          launchers (local multi-process), data download
-experiments/<name>/  run.py, plot.py, results/ (json with provenance stamp), README.md
-deploy/
-  docker/         Dockerfile + docker-compose (N nodes)
-  gcp/            Terraform for GCP (see below)
-tests/            unit / numerical / integration tiers
+    base.py       Transport protocol: send(peer_id, Message), drain() -> list[Message], close()
+    memory.py     MemoryNetwork: in-process, simulated delay/drop, deterministic in a key
+    wire.py       msgpack (flax.serialization) encode/decode against a receiver-side template. NEVER pickle.
+    http.py       HttpTransport: werkzeug server thread + requests sender pool, retry with backoff
+  simulate.py     simulate(runtimes, n_rounds, network) / run(cfg); `python -m deai.simulate`
+  node.py         `python -m deai.node ...`: one node over HTTP; RoundCollector (sync rounds, timeouts)
+  launch.py       launch_local(n_nodes, overrides, results_dir, ...): N local node processes
+  provenance.py   run_provenance() stamp for result files
+configs/          hydra: config.yaml, data/{synthetic,simple,femnist}.yaml, model/{mlp,cnn}.yaml
+scripts/          launch_local.py, get_femnist.py
+deploy/docker/    Dockerfile, entrypoint.sh (env -> node CLI), compose.yaml (generated by gen_compose.py)
+deploy/gcp/       Terraform (separate owner)
+tests/            unit/ numerical/ integration/ + test_femnist.py; see TESTING.md
+Makefile          test, test-all, demo-local, demo-docker
 ```
 
 Dependency direction: experiments and deploy depend on `deai`; `deai` never imports them.
-The HTTP node and the simulator must call the *same* algorithm functions; a test checks that they give
-the same parameters for the same seed on a sync star topology.
+`simulate.py` and `node.py` both drive `NodeRuntime` from `runtime.py`; they differ only in how
+messages move. `tests/integration/test_nodes.py` checks they give the same parameters.
+
+## Public interfaces (for extension work: R3 gossip, R4 robust, R5 outer optimiser, R6 async)
+
+**Round protocol (`runtime.py`, R1).** Node i in round r:
+- data-holding node: `local_phase(r)` (sets `anchor = params`, then `local_steps` optimiser steps)
+  -> `outgoing(r)` -> send to `topology.out_neighbours(i)` -> receive -> `merge(r, messages)`.
+- data-less node (star server): receive -> `merge(r, messages)` -> `outgoing(r)` -> send.
+- `outgoing`: `payload, kind = algorithm.outgoing(state, ctx)`; if `privacy.enabled` and node has
+  data: `payload = gaussian_mechanism(k_noise(i, r), payload, C, sigma)` (requires kind "delta");
+  if `i in attack.byzantine`: `payload = attack(k_attack(i, r), payload, AttackContext)`;
+  ONE `Message` is sent to every out-neighbour. `merge` sorts messages by (sender, round).
+- Keys: init params `init_key(seed)` shared by all nodes; per node
+  `node_key(seed, i, STREAM_DATA | STREAM_NOISE | STREAM_ATTACK)`, folded with the round.
+
+**Algorithm (`algorithms.py`).** Any object with
+```python
+init_state(params, opt_state) -> NodeState
+outgoing(state: NodeState, ctx: RoundContext) -> tuple[pytree, Literal["params", "delta"]]
+merge(state: NodeState, messages: Sequence[Message], ctx: RoundContext) -> NodeState
+```
+`merge` must accept 0..k messages from any subset of in-neighbours, possibly stale
+(`ctx.round - m.round > 0`). `RoundContext(node_id, round, has_data, n_samples, in_neighbours,
+out_neighbours, mixing_weights)`; `mixing_weights` is the node's row of the Metropolis-Hastings
+matrix over {self} + in-neighbours (dict id -> weight; empty for non-symmetric graphs) — the R3 hook.
+`NodeState(params, opt_state, outer_opt_state, anchor, extras=None)`; `extras` is free for extensions.
+Register a new algorithm in `runtime.build_algorithm` (it currently accepts only `fedavg` and
+requires `topology.name=star`; gossip will relax that).
+
+**FedAvg** (`FedAvg(aggregator=weighted_mean, outer_optimizer=optax.sgd(1.0), client_message="delta",
+weighted=True)`). Server merge: each message -> delta vs server params, `aggregator(deltas, weights)`
+with weights = senders' `n_samples` (if `weighted`), pseudo-gradient `-aggregate` through
+`outer_optimizer` (state in `NodeState.outer_opt_state`, persists across rounds; R5). Default
+reproduces plain FedAvg (tested). Client merge: adopt the newest "params" message, else keep own.
+
+**Aggregator (`aggregators.py`, R4).** `aggregate(updates: Sequence[pytree], weights: jax.Array | None) -> pytree`;
+register in `AGGREGATORS`; config `algorithm.aggregator` + `algorithm.aggregator_kwargs`.
+
+**Attack (`attacks.py`, R4).** `attack(key, message_var, context: AttackContext) -> message_var`,
+`AttackContext(node_id, round, kind, n_samples, out_neighbours)`; register a factory in `ATTACKS`
+(name -> factory(**kwargs) -> attack); config `attack.name`, `attack.byzantine: [ids]`, `attack.kwargs`.
+Applied after privacy. Only the payload can be changed (not `n_samples`).
+
+**Topology (`topology.py`).** `make_topology(name, n_nodes, degree=2, seed=0)`; `Topology.out_neighbours(i)`,
+`in_neighbours(i)`, `has_data(i)` (False only for `servers`), `data_nodes()`, `silo_index(i)`,
+`is_symmetric()`, `mixing_weights()` (MH: symmetric, doubly stochastic). Data nodes take silos in id order.
+
+**Simulator (`simulate.py`, R6).** `run(cfg) -> SimulationResult(states, history, network, runtimes)`;
+`history[r][i]` is node i's metrics in round r (`train_loss`, `n_received`, `senders`,
+`max_staleness`, `local_*` / `central_*` on eval rounds). Asynchrony: `delivery.max_delay` (each
+message delayed U{0..max_delay} rounds) and `delivery.drop_prob`, drawn from
+`fold_in(key, sender, receiver, round)`; key = `delivery_key(seed)`.
+
+**Node CLI (`node.py`; deploy/docker and deploy/gcp depend on it).**
+`python -m deai.node node.id=<int> 'node.addresses=[host:port,...]' topology.name=<star|ring|complete> [n_rounds=..] [results_dir=..] [data=synthetic|femnist] [model=mlp|cnn] [...]`.
+Addresses list ALL nodes in id order; binds `node.bind_host` (0.0.0.0) on its own port; star node 0
+is the server and does not need the dataset (central eval skipped and recorded if absent).
+Sync rounds: waits `node.round_timeout` s for in-neighbours, then marks missing peers dead (not
+waited for again, re-admitted if they send); sends retry with backoff for `node.send_deadline` s
+(defaults 900 s each, so peers may start minutes apart). Writes `<results_dir>/node-<id>.json`
+(rounds, transport stats, privacy spent, config, provenance) and `node-<id>.params.msgpack`; exit 0.
+The HTTP node has no simulated asynchrony; stale messages (older round) are dropped and counted.
+
+**Privacy (`privacy.py`, R7).** `gaussian_mechanism(key, update, clip_norm, noise_multiplier)`;
+`epsilon(noise_multiplier, steps, delta, sensitivity=2.0) -> (eps, alpha)`. The guarantee is
+node-level (any change to one node's dataset; sensitivity 2C), against observers of that node's
+messages; it excludes `n_samples`, timing, logs/metrics, and is refused for "params" messages.
+Read the module docstring before quoting a number.
 
 ## Conventions
 
 - User's conventions: the `research-repo-conventions` skill (CODE.md, LAYOUT.md). Flax linen stays
   (no Equinox port). Explicit PRNG keys, pytree-first, factories from config, type hints on public fns.
+- Config: add fields to the dataclasses in `deai/config.py` AND `configs/config.yaml`
+  (`tests/unit/test_config.py` checks they agree; unknown keys raise).
 - Tests: three tiers, markers `slow`, `expensive` (`--run-expensive`), `network`. `JAX_PLATFORMS=cpu`
   set in root `conftest.py`. Assertion messages in domain terms. Use the `claim-driven-tests` skill:
-  derive tests from claims, on fixtures where the claim could fail, include a control that must fail.
+  derive tests from claims, on fixtures where the claim could fail, include a control that must fail,
+  and add the new claims and mutations to `TESTING.md`.
 - Results are JSON with a `run_provenance()` stamp (`deai/provenance.py`), figures regenerated by script.
-- Docs are part of each change (README, this file).
+- Docs are part of each change (README, this file, TESTING.md).
 
 ## Running code
 
 Do not run project code on the laptop. Use devbox via `vm-run` (see `cloud-vm` skill):
-`vm-run exec <repo-or-worktree-dir> uv run pytest -q`. Bash calls to `vm-run` need the sandbox disabled.
-devbox is shared and often loaded; keep test runs small, use `-x`, and do not stop VMs.
-Env: `uv sync --extra dev` (Python 3.11+, lockfile `uv.lock`).
+`vm-run exec <repo-or-worktree-dir> bash -c 'uv sync --extra dev -q && uv run pytest -q -m "not expensive"'`.
+Bash calls to `vm-run` need the sandbox disabled. devbox is shared and often loaded; keep test runs
+small, use `-x`, and do not stop VMs. `vm-run exec` does not delete files removed locally: after
+deleting files use `vm-run sync <dir> --clean`. Git-ignored files are not synced.
+devbox has no docker: the compose path is untested there (see TESTING.md).
+FEMNIST on devbox: `FEMNIST_DIR=$HOME/data/femnist`.
 
 FEMNIST: must be obtainable by anyone via a script (`scripts/get_femnist.py`), stored under `data/`
 (git-ignored). Path configurable via env var `FEMNIST_DIR`. Never hard-code `/home/...`.
 
-## Known defects in the 2025 prototype (fix, and test so they cannot recur)
+## Defects of the 2025 prototype (all fixed 2026-12-08; test that guards each)
 
-- `serial.py` unpickles network input -> remote code execution. JSON float lists are slow/huge.
-- `decentral.py` does not run (missing imports, undefined base, wrong aggregator call, discarded update).
-- "DP": noise added before clipping, clipping is per-element not L2 norm, no accounting. Not DP.
-- `WeightedAverage` unusable from the factory; silo_id vs worker_id mismatch.
-- comms: queue swapped without lock; blocking sends (20 s timeout); `shutdown()` references missing
-  `_executor`; non-daemon server thread; evaluator loops forever -> runs never exit.
-- Worker "eval" uses its own training data. `FeSimple` re-samples cluster centres every epoch.
-- `trainer.py` pmap path calls nonexistent `_apply_grads`; jit closures over bound methods.
-- Tests: several are Hydra scripts not pytest; placeholders (`your_module`); `assert False` test.
-- Baseline on 2026-12-08: 12 passed, 6 failed, 4 collection errors.
+- FIXED `serial.py` unpickled network input -> RCE; JSON float lists. Now msgpack against a
+  receiver template (`transport/wire.py`). Tests: `unit/test_wire.py` (pickle payload not executed,
+  object dtypes / wrong structure rejected, ~4 B/param), `integration/test_http_transport.py`.
+- FIXED `decentral.py` did not run. Removed; gossip is R3 on the new interfaces.
+- FIXED "DP" (noise before clipping, per-element clip, no accounting). Now `privacy.py`.
+  Tests: `numerical/test_privacy.py`, `integration/test_simulate.py::test_privacy_*`.
+- FIXED `WeightedAverage` unusable; silo_id vs worker_id. Now `weighted_mean(updates, weights)` with
+  weights from each message's `n_samples`. Tests: `unit/test_aggregators.py`, `numerical/test_fedavg_rounds.py`.
+- FIXED comms: unlocked queue swap, blocking 20 s sends, `shutdown()` on missing `_executor`,
+  non-daemon server thread, evaluator looping forever. Now `HttpTransport` (lock, thread-pool sends
+  with bounded retry, idempotent `close`, daemon thread) and nodes that exit after `n_rounds`.
+  Tests: `integration/test_http_transport.py`, `integration/test_nodes.py`.
+- FIXED worker "eval" on its own training data -> each silo has a held-out split; `central_test()` pools them.
+  `FeSimple` re-sampled centres every epoch -> fixed per seed. Tests: `unit/test_data_synthetic.py`.
+- FIXED `trainer.py` pmap path (nonexistent `_apply_grads`) removed; jit with data as arguments.
+  Tests: `unit/test_models_trainer.py` (manual SGD oracle, no retrace).
+- FIXED tests that were Hydra scripts / placeholders / `assert False`: all old tests deleted.
+- Baseline before the refactor: 12 passed, 6 failed, 4 collection errors. After: see TESTING.md.
+
+Removed modules (recover from 4986179): `comms.py`, `serial.py`, `worker.py`, `decentral.py`,
+`network.py`, `utils.py`, `logging.py`, `models/base.py`, `models/mnist.py`, `data/legacy.py`
+(FeMNIST/GroupedFeMNIST superseded by `data/femnist.py`), `docker/`, root `docker-compose.yaml`,
+`scripts/run_worker.py`, `scripts/entrypoint.sh`, old `configs/*`.
+
+## Open design questions
+
+- FedAvg clients that miss the server broadcast keep training from their own params; their next
+  delta is relative to that. Alternative: skip the round. Matters for R6.
+- Byzantine nodes can lie about `n_samples` (sent in clear, used as the weight). R4 may want to cap
+  or ignore weights.
+- The HTTP node runs sync rounds only; real asynchrony over HTTP (merge whatever arrived, no wait)
+  is not implemented. Deadlines are in config.
 
 ## Deployment norms (GCP)
 
 Terraform is committed (`deploy/gcp/*.tf`, `.terraform.lock.hcl`, `terraform.tfvars.example`);
 state and real tfvars are never committed (git-ignored). Project id, region, node count and machine
 type are variables. README gives a cost estimate and `terraform destroy`. The cloud path is optional:
-the primary way to reproduce results is the local one.
+the primary way to reproduce results is the local one (docker compose).
