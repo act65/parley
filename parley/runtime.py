@@ -78,8 +78,10 @@ def dataset_meta(data_cfg: dict, n_silos: int) -> tuple[tuple[int, ...], int, st
 
 def build_algorithm(cfg: RunConfig) -> Algorithm:
     a = cfg.algorithm
+    if a.name == "gossip":
+        return _build_gossip(cfg)
     if a.name != "fedavg":
-        raise ValueError(f"unknown algorithm {a.name!r}; expected fedavg")
+        raise ValueError(f"unknown algorithm {a.name!r}; expected fedavg or gossip")
     if cfg.topology.name != "star":
         raise ValueError("fedavg needs topology.name=star (node 0 is the server)")
     o = a.outer_optimizer
@@ -89,6 +91,21 @@ def build_algorithm(cfg: RunConfig) -> Algorithm:
         client_message=a.client_message,
         weighted=a.weighted,
     )
+
+
+def _build_gossip(cfg: RunConfig) -> Algorithm:
+    """Gossip (``gossip.py``): every node holds data and mixes params with MH weights. Ignores
+    ``algorithm.client_message`` / aggregator / outer optimiser (always sends params)."""
+    from parley.gossip import Gossip
+
+    if cfg.topology.name == "star":
+        raise ValueError(
+            "gossip needs every node to hold data, but topology.name=star makes node 0 a data-less "
+            "server; use algorithm.name=fedavg for star, or topology.name=complete for all-to-all gossip"
+        )
+    if cfg.privacy.enabled:
+        raise ValueError("privacy.enabled needs delta messages; gossip sends params (see parley/gossip.py)")
+    return Gossip()
 
 
 @dataclasses.dataclass(frozen=True, eq=False)

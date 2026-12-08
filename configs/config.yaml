@@ -26,7 +26,7 @@ topology:
   seed: 0
 
 algorithm:
-  name: fedavg
+  name: fedavg          # fedavg (star) | gossip (ring, complete, random_regular; sends params)
   client_message: delta # delta | params
   aggregator: weighted_mean
   aggregator_kwargs: {}
