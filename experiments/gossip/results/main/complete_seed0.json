@@ -1,0 +1,206 @@
+{
+ "arm": "complete",
+ "seed": 0,
+ "rows": [
+  {
+   "round": 4,
+   "acc_mean": 0.07156005545977454,
+   "acc_min": 0.07156005545977454,
+   "acc_max": 0.07156005545977454,
+   "loss_mean": 3.7045631324070913,
+   "consensus": 6.945233148503057e-14,
+   "messages_sent": 56,
+   "messages_delivered": 56,
+   "bytes_sent": 11471264,
+   "bytes_delivered": 11471264
+  },
+  {
+   "round": 8,
+   "acc_mean": 0.10446387506400831,
+   "acc_min": 0.10446387506400831,
+   "acc_max": 0.10446387506400831,
+   "loss_mean": 3.654592350831627,
+   "consensus": 7.613222436202673e-14,
+   "messages_sent": 56,
+   "messages_delivered": 56,
+   "bytes_sent": 11471264,
+   "bytes_delivered": 11471264
+  },
+  {
+   "round": 12,
+   "acc_mean": 0.16244822850273438,
+   "acc_min": 0.16244822850273438,
+   "acc_max": 0.16244822850273438,
+   "loss_mean": 3.587073221439269,
+   "consensus": 7.582946920277111e-14,
+   "messages_sent": 56,
+   "messages_delivered": 56,
+   "bytes_sent": 11471264,
+   "bytes_delivered": 11471264
+  },
+  {
+   "round": 16,
+   "acc_mean": 0.21882190613964983,
+   "acc_min": 0.21882190613964983,
+   "acc_max": 0.21882190613964983,
+   "loss_mean": 3.4880466800212204,
+   "consensus": 8.07805641458486e-14,
+   "messages_sent": 56,
+   "messages_delivered": 56,
+   "bytes_sent": 11471264,
+   "bytes_delivered": 11471264
+  },
+  {
+   "round": 20,
+   "acc_mean": 0.2613897853275076,
+   "acc_min": 0.2613897853275076,
+   "acc_max": 0.2613897853275076,
+   "loss_mean": 3.28610656041184,
+   "consensus": 8.759592918512659e-14,
+   "messages_sent": 56,
+   "messages_delivered": 56,
+   "bytes_sent": 11471264,
+   "bytes_delivered": 11471264
+  }
+ ],
+ "train_loss": [
+  3.9682256877422333,
+  3.8094210028648376,
+  3.7667740285396576,
+  3.747135490179062,
+  3.744669556617737,
+  3.715969145298004,
+  3.6829139590263367,
+  3.7000987231731415,
+  3.687469571828842,
+  3.587836652994156,
+  3.648574948310852,
+  3.637664407491684,
+  3.5879085659980774,
+  3.5736905932426453,
+  3.5276089906692505,
+  3.46261665225029,
+  3.4720976650714874,
+  3.393923372030258,
+  3.39151993393898,
+  3.4123065769672394
+ ],
+ "message_bytes": 204844,
+ "n_data_nodes": 8,
+ "n_train": [
+  2127,
+  2403,
+  2125,
+  2650,
+  1900,
+  1788,
+  2044,
+  2343
+ ],
+ "n_pooled_test": 4346,
+ "wall_s": 159.9,
+ "config": {
+  "seed": 0,
+  "n_rounds": 20,
+  "local_steps": 5,
+  "batch_size": 32,
+  "eval_every": 4,
+  "results_dir": "/home/act65/repos/agent-a7213721c3381aba1/experiments/gossip/results",
+  "data": {
+   "name": "femnist",
+   "max_writers": 96,
+   "seed": 0
+  },
+  "model": {
+   "name": "cnn",
+   "depth": 2,
+   "width": 16
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.1,
+   "momentum": null
+  },
+  "topology": {
+   "name": "complete",
+   "n_nodes": 8,
+   "degree": 2,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "gossip",
+   "client_message": "delta",
+   "aggregator": "weighted_mean",
+   "aggregator_kwargs": {},
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "sgd",
+    "learning_rate": 1.0,
+    "momentum": null
+   }
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "none",
+   "byzantine": [],
+   "kwargs": {}
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 0.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T19:36:00+00:00",
+  "commit": null,
+  "commit_short": null,
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.11.18",
+  "jax": "0.10.2",
+  "flax": "0.12.8",
+  "host": "devbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "(default)"
+ },
+ "args": {
+  "tag": "main",
+  "arms": [
+   "star",
+   "complete",
+   "rr",
+   "ring",
+   "none"
+  ],
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "n_nodes": 8,
+  "writers": 96,
+  "rounds": 20,
+  "local_steps": 5,
+  "batch_size": 32,
+  "lr": 0.1,
+  "width": 16,
+  "degree": 4,
+  "eval_every": 4
+ }
+}

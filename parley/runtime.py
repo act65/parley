@@ -79,8 +79,10 @@ def dataset_meta(data_cfg: dict, n_silos: int) -> tuple[tuple[int, ...], int, st
 
 def build_algorithm(cfg: RunConfig) -> Algorithm:
     a = cfg.algorithm
+    if a.name == "gossip":
+        return _build_gossip(cfg)
     if a.name != "fedavg":
-        raise ValueError(f"unknown algorithm {a.name!r}; expected fedavg")
+        raise ValueError(f"unknown algorithm {a.name!r}; expected fedavg or gossip")
     if cfg.topology.name != "star":
         raise ValueError("fedavg needs topology.name=star (node 0 is the server)")
     if a.inner_state not in INNER_STATE_POLICIES:
@@ -94,6 +96,27 @@ def build_algorithm(cfg: RunConfig) -> Algorithm:
         staleness=make_staleness(st.name, st.a, st.b),
         inner_init=optimizer_from_config(cfg.trainer).init if a.inner_state == "reset" else None,
     )
+
+
+def _build_gossip(cfg: RunConfig) -> Algorithm:
+    """Gossip (``gossip.py``): every node holds data and mixes params with MH weights. Ignores
+    ``algorithm.client_message`` / aggregator (always sends params). A non-default
+    ``algorithm.outer_optimizer`` is applied per node after mixing, via ``outer.NodeOuterStep``
+    (pseudo-gradient = anchor - mixed params; decentralised outer momentum)."""
+    from parley.gossip import Gossip
+    from parley.outer import NodeOuterStep
+
+    if cfg.topology.name == "star":
+        raise ValueError(
+            "gossip needs every node to hold data, but topology.name=star makes node 0 a data-less "
+            "server; use algorithm.name=fedavg for star, or topology.name=complete for all-to-all gossip"
+        )
+    if cfg.privacy.enabled:
+        raise ValueError("privacy.enabled needs delta messages; gossip sends params (see parley/gossip.py)")
+    o = cfg.algorithm.outer_optimizer
+    if o.name == "sgd" and o.learning_rate == 1.0 and not o.momentum:
+        return Gossip()  # outer sgd(1.0) is the identity on the mixed params
+    return NodeOuterStep(Gossip(), optimizer_from_config(o))
 
 
 @dataclasses.dataclass(frozen=True, eq=False)

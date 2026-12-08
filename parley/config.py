@@ -72,6 +72,7 @@ class StalenessConfig:
 @dataclasses.dataclass(frozen=True)
 class AlgorithmConfig:
     name: str = "fedavg"
+    """fedavg (needs star) | gossip (D-PSGD, any symmetric topology but star; see parley/gossip.py)."""
     client_message: str = "delta"
     """delta | params: what data-holding nodes send."""
     aggregator: str = "weighted_mean"

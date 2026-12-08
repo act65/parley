@@ -20,10 +20,14 @@ directory on the command line if you add other top-level directories.
 | `-m "not expensive"` | 166 passed, 7 deselected | 116-147 s |
 | `-m "not expensive" -n 4 --dist loadfile` | 166 passed | 86 s |
 | `-m "not expensive" -n 4 --dist loadfile`, after R5 (2026-12-08, load 38, FEMNIST experiment running alongside) | 227 passed | 272 s |
+| same, with gossip (+41 tests), 2026-12-08, load average 13-19 | 207 passed | 119 s |
+| after merging R3 + R5 and wiring gossip x outer optimiser (2026-12-08) | 270 passed | 155 s |
 | `-m "not slow and not network and not expensive"` | 152 passed | 50 s |
 | `test_femnist_fedavg.py --run-expensive` (FEMNIST cache in `$FEMNIST_DIR`) | 1 | 47 s |
 
-The slowest tests are the real multi-process runs (`tests/integration/test_nodes.py`, 20-27 s each:
+At load average ~50 on devbox, `test_nodes.py::test_dead_peer_does_not_hang_the_run` failed once
+(clients did not reach the server within its 8 s round timeout: `missing == [1, 2, 3]`); it passed
+on rerun at load ~15. It is timing-sensitive by design. The slowest tests are the real multi-process runs (`tests/integration/test_nodes.py`, 20-27 s each:
 four Python processes importing JAX) and the container-entrypoint run (17 s). Expect them to be
 faster on an idle machine. The docker compose test skips where docker is missing (it was never
 run by the author: devbox has no docker).
@@ -68,6 +72,15 @@ run by the author: devbox has no docker).
 | R5 config -> DiLoCo (adamw inner, Nesterov outer) in the simulator == replay of the server's messages; inner AdamW count keeps growing (keep) / is 0 (reset) | `integration/test_outer_simulate.py` |
 | R5 heterogeneous quadratics, K=50, eta=0.01: outer Nesterov reaches the target in <= 0.67x FedAvg's rounds (seeds 0-3); boundary pinned: at eta=0.5 it does not help; dead control (lr 0) never reaches it | `numerical/test_outer_quadratic.py` |
 | MH mixing weights doubly stochastic, gossip converges to the mean (control: naive weights do not) | `numerical/test_mixing.py` |
+| gossip merge = sum_j W_ij x_j; missing weight on self; newest message per sender; opt_state untouched; star / privacy refused | `unit/test_gossip.py` |
+| gossip, no local steps: network mean preserved to 1e-12 (ring, random-regular, complete, irregular path); control: row-stochastic weights drift | `numerical/test_gossip_mixing.py::test_pure_averaging_*`, `::test_control_row_stochastic_*` |
+| disagreement contracts at lambda_2 = 2nd-largest \|eig(W)\| (numpy oracle): bound every round, asymptotic rate, exact on an eigenvector; complete graph: one round | `numerical/test_gossip_mixing.py::test_disagreement_*`, `::test_eigenvector_*`, `::test_complete_graph_*` |
+| D-PSGD on a heterogeneous quadratic -> closed-form fixed point, mean within O(eta) of the global optimum (not mean of local optima); control: no communication -> local optima | `numerical/test_gossip_mixing.py::test_dpsgd_*`, `::test_control_no_communication_*` |
+| complete-graph gossip == unweighted FedAvg aggregate (not weighted) | `numerical/test_gossip_mixing.py::test_complete_graph_gossip_equals_*`, `integration/test_gossip_simulate.py::test_sync_gossip_matches_dpsgd_oracle[complete-None]` |
+| drops: symmetric drops preserve the mean exactly; one-way delivery j->i shifts it by exactly W_ij (x_j - x_i)/n (pure and through the simulator's drop log); renormalising would drift (control); updates stay in the convex hull | `numerical/test_gossip_mixing.py::test_symmetric_drops_*`, `::test_one_way_*`, `::test_control_renormalising_*`, `::test_updates_stay_*`, `integration/test_gossip_simulate.py::test_dropped_*` |
+| simulated sync D-PSGD == hand-written oracle (K SGD steps + W mixing) on ring and complete, with momentum persisting across rounds | `integration/test_gossip_simulate.py::test_sync_gossip_matches_dpsgd_oracle` |
+| delays + drops: stale params mixed, consensus still reached, values stay in the hull | `integration/test_gossip_simulate.py::test_delays_and_drops_*` |
+| HTTP gossip ring (4 processes, staggered starts) == simulator; each node hears exactly its 2 neighbours | `integration/test_gossip_nodes.py` |
 
 What was measured rather than assumed, for the learning test: with the legacy *linear* target a
 single silo extrapolates and beats FedAvg, and at Dirichlet alpha=0.1 one seed in five gave
@@ -95,6 +108,20 @@ re-create from this table).
 | wire decoder skips the shape/dtype check | `test_wire::test_structure_mismatch_rejected` |
 | drop probability ignored | `test_memory_transport::test_drop_rate_and_delay_distribution` |
 | unweighted FedAvg by default | `test_fedavg_rounds::test_sync_star_fedavg_matches_oracle` |
+
+Gossip (2026-12-08, `parley/gossip.py`, 9 mutations, all killed; run on the three gossip test files):
+
+| mutation | killed by |
+|---|---|
+| renormalise over the messages that arrived (instead of missing weight on self) | `test_gossip::test_missing_neighbour_weight_goes_to_self`, `test_gossip_mixing::test_symmetric_drops_*`, `::test_one_way_*`, `test_gossip_simulate::test_dropped_*` |
+| self weight W_ii only (missing weight lost: rows no longer sum to 1) | the above + `test_gossip_mixing::test_updates_stay_in_convex_hull_under_drops`, `test_gossip_simulate::test_delays_*` |
+| oldest message per sender instead of newest | `test_gossip::test_newest_message_per_sender_supersedes_older` (only; the delay test cannot see it) |
+| uniform 1/(deg+1) weights instead of `ctx.mixing_weights` | `test_gossip_mixing::test_pure_averaging_preserves_mean_exactly[path5]`, `test_gossip::test_full_merge_is_weighted_mix` |
+| weights paired with the wrong senders | `test_gossip::test_full_merge_is_weighted_mix` |
+| own term uses the round-start anchor | `test_gossip_simulate::test_sync_gossip_matches_dpsgd_oracle` |
+| outgoing sends the anchor (pre-local-step params) | `test_gossip_simulate::test_sync_gossip_matches_dpsgd_oracle` |
+| inner optimiser state reset at merge | `test_gossip_simulate::test_sync_gossip_matches_dpsgd_oracle[ring-0.9]`, `test_gossip::test_merge_does_not_touch_*` |
+| zero messages zero the params | `test_gossip::test_zero_messages_keep_state`, drop tests |
 
 A test bug found this way: the noise-freshness test first used a 41-parameter model, where a
 null correlation of 0.29 is within 2 standard errors. It now uses ~640 parameters and a 5 se bound.
