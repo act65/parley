@@ -1,0 +1,215 @@
+{
+ "arm": "byz_trimmed_f2",
+ "seed": 2,
+ "panels": [
+  3
+ ],
+ "meta": {
+  "family": "trimmed",
+  "f": 2
+ },
+ "central": false,
+ "rows": [
+  {
+   "round": 4,
+   "steps_per_client": 20,
+   "acc_mean": 0.04876273651397211,
+   "acc_min": 0.04876273651397211,
+   "acc_max": 0.04876273651397211,
+   "loss_mean": 3.721487694952686,
+   "finite": true,
+   "messages_sent_cum": 80,
+   "bytes_sent_cum": 8029120,
+   "messages_delivered_round": 20
+  },
+  {
+   "round": 8,
+   "steps_per_client": 40,
+   "acc_mean": 0.04767103377171132,
+   "acc_min": 0.04767103377171132,
+   "acc_max": 0.04767103377171132,
+   "loss_mean": 3.685187399127077,
+   "finite": true,
+   "messages_sent_cum": 160,
+   "bytes_sent_cum": 16058240,
+   "messages_delivered_round": 20
+  },
+  {
+   "round": 12,
+   "steps_per_client": 60,
+   "acc_mean": 0.06113537156946274,
+   "acc_min": 0.06113537156946274,
+   "acc_max": 0.06113537156946274,
+   "loss_mean": 3.7002485114240575,
+   "finite": true,
+   "messages_sent_cum": 240,
+   "bytes_sent_cum": 24087360,
+   "messages_delivered_round": 20
+  },
+  {
+   "round": 16,
+   "steps_per_client": 80,
+   "acc_mean": 0.07933042219025252,
+   "acc_min": 0.07933042219025252,
+   "acc_max": 0.07933042219025252,
+   "loss_mean": 3.6996392533942255,
+   "finite": true,
+   "messages_sent_cum": 320,
+   "bytes_sent_cum": 32116480,
+   "messages_delivered_round": 20
+  }
+ ],
+ "message_bytes": 100364,
+ "n_params": 25030,
+ "n_data_nodes": 10,
+ "honest_nodes": [
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "n_train": [
+  1183,
+  960,
+  946,
+  1135,
+  1471,
+  1110,
+  1355,
+  938,
+  1153,
+  741
+ ],
+ "n_pooled_test": 2748,
+ "train_loss": [
+  4.011653304100037,
+  3.8341811656951905,
+  3.772859883308411,
+  3.7608833074569703,
+  3.77877938747406,
+  3.7430678844451903,
+  3.75783314704895,
+  3.7401835918426514,
+  3.708159399032593,
+  3.7061338424682617,
+  3.7175050020217895,
+  3.703860282897949,
+  3.739415097236633,
+  3.6699995756149293,
+  3.7532764196395876,
+  3.7002972602844237
+ ],
+ "wall_s": 14.2,
+ "cpu_s": 14.1,
+ "config": {
+  "seed": 2,
+  "n_rounds": 16,
+  "local_steps": 5,
+  "batch_size": 32,
+  "eval_every": 4,
+  "results_dir": "results/",
+  "data": {
+   "name": "femnist",
+   "max_writers": 60,
+   "seed": 0,
+   "test_fraction": 0.2,
+   "min_samples_per_writer": 10
+  },
+  "model": {
+   "name": "cnn",
+   "depth": 2,
+   "width": 8
+  },
+  "trainer": {
+   "name": "sgd",
+   "learning_rate": 0.1,
+   "momentum": null,
+   "nesterov": false,
+   "weight_decay": 0.0,
+   "b1": null,
+   "b2": null,
+   "eps": null
+  },
+  "topology": {
+   "name": "star",
+   "n_nodes": 11,
+   "degree": 2,
+   "seed": 0
+  },
+  "algorithm": {
+   "name": "fedavg",
+   "gossip_rule": "mix",
+   "client_message": "delta",
+   "aggregator": "trimmed_mean",
+   "aggregator_kwargs": {
+    "trim": 3
+   },
+   "weighted": true,
+   "outer_optimizer": {
+    "name": "sgd",
+    "learning_rate": 1.0,
+    "momentum": null,
+    "nesterov": false,
+    "weight_decay": 0.0,
+    "b1": null,
+    "b2": null,
+    "eps": null
+   },
+   "staleness": {
+    "name": "constant",
+    "a": 0.5,
+    "b": 4
+   },
+   "inner_state": "keep"
+  },
+  "privacy": {
+   "enabled": false,
+   "clip_norm": 1.0,
+   "noise_multiplier": 1.0,
+   "delta": 1e-05
+  },
+  "attack": {
+   "name": "sign_flip",
+   "byzantine": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "scale": 10.0
+   }
+  },
+  "delivery": {
+   "max_delay": 0,
+   "drop_prob": 0.0
+  },
+  "node": {
+   "id": 0,
+   "addresses": [],
+   "bind_host": "0.0.0.0",
+   "round_timeout": 900.0,
+   "send_deadline": 900.0,
+   "request_timeout": 10.0,
+   "max_backoff": 10.0,
+   "flush_timeout": 120.0,
+   "linger": 2.0
+  }
+ },
+ "provenance": {
+  "utc": "2026-12-08T21:36:27+00:00",
+  "commit": "9973264e508bb780c47b7069f8c48ced36a33f27",
+  "commit_short": "9973264",
+  "dirty": null,
+  "dirty_paths": null,
+  "branch": null,
+  "python": "3.12.3",
+  "jax": "0.12.1",
+  "flax": "0.12.12",
+  "host": "bigbox.europe-west4-a.c.dev-compute-d7766860.internal",
+  "platform": "cpu",
+  "commit_source": "env:PARLEY_GIT_COMMIT"
+ }
+}

@@ -1,7 +1,7 @@
 # Convenience targets. Each is also documented as a plain command in README.md.
 COMPOSE := docker compose -f deploy/docker/compose.yaml
 
-.PHONY: test test-all demo-local demo-docker docker-down
+.PHONY: test test-all demo-local demo-docker docker-down demo-figure
 
 test:          ## everyday suite (see TESTING.md)
 	uv run pytest -q -m "not expensive"
@@ -19,3 +19,9 @@ demo-docker:   ## 4 containers via docker compose, synthetic data; results in re
 
 docker-down:
 	$(COMPOSE) down
+
+SCALE ?= full
+demo-figure:   ## headline FEMNIST figure from experiments/demo/results/$(SCALE) (SCALE=small|full; runs missing arms first)
+	uv run python experiments/demo/run.py --scale $(SCALE)
+	uv run --extra dev python experiments/demo/summarise.py --tag $(SCALE)
+	uv run --extra dev python experiments/demo/plot.py --tag $(SCALE)
