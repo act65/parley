@@ -209,8 +209,11 @@ sends the honest mean, which is where Weiszfeld starts, and the smoothed step st
 
 ## Known flakiness (2026-12-08)
 
-- `integration/test_http_transport.py`: one unidentified failure in 6 file runs on a heavily loaded
-  devbox, then 15 clean runs. If it recurs, record the test id here.
+- `integration/test_http_transport.py::test_close_releases_port_and_threads_are_daemons`: failed
+  once in a full run (2026-12-09) on `not a._thread.is_alive()`. Cause: `HttpTransport.close()`
+  returned when werkzeug's `serve_forever` loop ended, before the thread itself had exited. Fixed:
+  `close()` now joins the thread (timeout 5 s); 60/60 repeat runs clean. Probably also the
+  unidentified 2026-12-08 failure in this file.
 - `integration/test_nodes.py::test_dead_peer_does_not_hang_the_run` failed once at load ~50 (8 s
   round timeout) and passed on rerun.
 
@@ -233,3 +236,12 @@ Each applied alone to a copy (imported via PYTHONPATH, checked); the four new te
 | fallback returns the mean | `numerical/test_aggregator_fallback.py::test_too_few_updates_*` |
 | fallback not counted | `numerical/test_aggregator_fallback.py::test_too_few_updates_*` |
 | Multi-Krum m > n - f still raises | `numerical/test_aggregator_fallback.py::test_too_few_updates_*[krum-<lambda>-5-6]` |
+
+## Experiments (2026-12-09)
+
+`experiments/` is not collected by pytest. Each experiment's smoke test is its small scale, e.g.
+`uv run python experiments/demo/run.py --scale small` (every panel and code path, a few minutes;
+results committed in `experiments/demo/results/small/`). The headline figure's arms rest on the
+library claims above (FedAvg, gossip and ClippedGossip oracles, aggregator and attack tests, outer
+optimiser oracles); `summarise.py` adds run-level checks (curve flatness, diverged runs, lr at a
+grid edge) to `SUMMARY.md`.

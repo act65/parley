@@ -168,6 +168,7 @@ class HttpTransport:
         self._closing.set()
         self._executor.shutdown(wait=True, cancel_futures=True)
         if self._thread.is_alive():
-            self._server.shutdown()
+            self._server.shutdown()  # returns when serve_forever's loop ends, not when the thread does
+            self._thread.join(timeout=5)
         self._server.server_close()
         self._session.close()

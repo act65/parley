@@ -7,8 +7,9 @@ Status: being brought into shape for a public GitHub release, a blog post and a 
 (started 2026-12-08). The 2025 prototype is commit 4986179; the core refactor (architecture below,
 all listed defects fixed) landed 2026-12-08, followed the same day by gossip (R3,
 `experiments/gossip/`), robust aggregation + attacks (R4, `experiments/robust/`) and outer
-optimisers + staleness weighting (R5, `experiments/outer/`). Next: the combined FEMNIST demo and
-figure, polished README, blog post.
+optimisers + staleness weighting (R5, `experiments/outer/`), ClippedGossip, and the headline FEMNIST
+demo (`experiments/demo/`, 133 runs on bigbox, 4-panel figure, done 2026-12-09). README polished
+2026-12-09. Next: blog post (draft in act65.github.io/_drafts/), CV entry.
 
 ## Goal (what "done" looks like)
 
@@ -56,6 +57,8 @@ parley/
   launch.py       launch_local(n_nodes, overrides, results_dir, ...): N local node processes
   provenance.py   run_provenance() stamp for result files
 experiments/robust/  R4: aggregators x attacks x n_byzantine on FEMNIST (run.py, plot.py, results/)
+experiments/demo/   headline figure: 4 panels (why federate, gossip, robustness, outer opt) on FEMNIST;
+                    run.py (resumable), summarise.py -> SUMMARY.md, plot.py; `make demo-figure SCALE=small|full`
 experiments/robust_gossip/  gossip vs ClippedGossip vs star+median under attack on FEMNIST (run.py, results/)
 configs/          hydra: config.yaml, data/{synthetic,simple,femnist}.yaml, model/{mlp,cnn}.yaml
 scripts/          launch_local.py, get_femnist.py
